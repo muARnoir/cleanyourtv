@@ -13,8 +13,11 @@ android {
         applicationId providers.gradleProperty('launcherApplicationId').getOrElse('com.gathin.tvhome')
         minSdk 26
         targetSdk 34
-        versionCode 13
-        versionName '3.4'
+        // Attune fork marker: upstream is at 13/3.4. The high code keeps `dumpsys package` and the
+        // installer able to tell our build from an upstream release; the first component of the
+        // name is upstream's, so a bug report still says which launcher it is about.
+        versionCode 1301
+        versionName '3.4-attune.1'
     }
 
     buildTypes {
