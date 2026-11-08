@@ -463,6 +463,28 @@
          "show_stats": true. Nothing is read, and the clock does not move, while this is false. -->
     <bool name="show_stats">false</bool>
 
+    <!-- A weather line under the clock: "4°  ·  Partly cloudy  ·  H 6° L 0°  ·  Moscow  ·  MET Norway".
+         Off by default and silent while off: nothing is fetched and the header does not move. A theme
+         turns it on with "weather_show": true plus coordinates. The provider is MET Norway: keyless,
+         worldwide, and it answers from a network that filters some other weather services. Its data is
+         CC BY 4.0 and NLOD, so the line carries the credit unless "weather_credit" is false. -->
+    <bool name="weather_show">false</bool>
+    <!-- Only "met-no" is implemented; naming another source draws nothing and logs one line, because a
+         silently empty line would look like a network problem. -->
+    <string name="weather_source" translatable="false">met-no</string>
+    <!-- The place name shown at the end of the line; empty leaves it out. It is a label: the forecast
+         comes from the coordinates below, never from this text. -->
+    <string name="weather_place" translatable="false"></string>
+    <!-- Where the forecast is for. 0/0 means unset, so nothing is fetched: a theme that forgets the
+         coordinates shows no line instead of the Gulf of Guinea's. A theme can set "weather_lat" and
+         "weather_lon" as numbers or as numeric strings. -->
+    <string name="weather_lat" translatable="false">0</string>
+    <string name="weather_lon" translatable="false">0</string>
+    <!-- "c" or "f". The conversion happens in one place (Weather.degrees), and the unit only changes how
+         the same payload is drawn. -->
+    <string name="weather_unit" translatable="false">c</string>
+    <bool name="weather_credit">true</bool>
+
     <!-- Each team's next game in the F1 panel's place under the clock, rotating with the theme's F1 weekend: the package
          of an add-on that publishes them (the Game Day add-on: io.github.justinnewman.gameday; contract in docs/modules.md).
          Empty = off: nothing is read or watched. The launcher only reads what the add-on publishes and never goes

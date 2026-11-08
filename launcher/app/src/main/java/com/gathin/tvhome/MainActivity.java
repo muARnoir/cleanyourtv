@@ -197,6 +197,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean lunar;
     private int lunarOffset;
     private TextView stats;
+    /** The weather line under the clock (WeatherClient); null when weather_show is off. */
+    private TextView weatherLine;
+    private Weather.Settings weatherSettings;
+    private HandlerThread weatherThread;
+    /** The current run's handler, for the same reason statsBg exists: a stale run must stop itself. */
+    private volatile Handler weatherBg;
+    private static final long WEATHER_MS = 15 * 60_000L;
     private List<RaceWeekend.Race> raceCalendar;
     private View racePanel;
     private TextView raceKicker, raceHeadline, raceSessions;
@@ -572,6 +579,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnWifi = findViewById(R.id.btnWifi);
         shamsiDate = findViewById(R.id.shamsiDate);
         stats = findViewById(R.id.stats);
+        weatherSettings = cfg.weather;
+        weatherLine = findViewById(R.id.weather);
+        if (weatherSettings != null && weatherSettings.configured()) {
+            // Shown before the first fetch: the cache in files/weather.json is drawn at once, so a reboot
+            // shows a temperature instead of an empty gap that fills in a second later.
+            weatherLine.setVisibility(View.VISIBLE);
+        }
         raceCalendar = cfg.raceCalendar;
         racePanel = findViewById(R.id.racePanel);
         raceKicker = findViewById(R.id.raceKicker);
@@ -1131,6 +1145,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             pillsShown = true;
         }
         if (showStats) startStats();
+        if (weatherSettings != null && weatherSettings.configured()) startWeather();
         if (gameDay != null) gameDay.start();
         sky.update();
         wallpaperPlayer.start();
@@ -1316,6 +1331,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         handler.removeCallbacks(openWhenOnline);
         startPending = null;   // leaving Home before the network came back: the boot's app stays closed
         stopStats();
+        stopWeather();
         if (gameDay != null) gameDay.stop();
         handler.removeCallbacks(turnTick);
         if (lamp != null) lamp.stop();
@@ -2282,6 +2298,60 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // Paused (the quick panel or an app on top): keep the last line on screen. Taking it away moved the grid up
         // under a glass highlight that stayed put.
         if (!showStats) stats.setVisibility(View.GONE);
+    }
+
+    /**
+     * Background reader for the weather line, on the same pattern as the stats one: a thread of its own,
+     * a handler the run checks before it draws, and nothing on the main thread but setText.
+     *
+     * Fifteen minutes, not every minute: MET Norway's forecast steps are hourly, and the service asks its
+     * clients not to refetch what they already have. The fetch itself revalidates the cache with
+     * If-Modified-Since, so most of these cost one small conditional request.
+     */
+    private void startWeather() {
+        if (weatherThread != null || weatherLine == null) return;
+        weatherThread = new HandlerThread("weather");
+        weatherThread.start();
+        Handler bg = new Handler(weatherThread.getLooper());
+        weatherBg = bg;
+        bg.post(new Runnable() {
+            @Override
+            public void run() {
+                if (weatherBg != bg) return;
+                String line = readWeatherLine();
+                handler.post(() -> {
+                    if (weatherBg == bg && weatherLine != null) {
+                        // An empty line means "nothing to say", and a stale line is worse than none once
+                        // the theme has turned the feature off; keeping the view hidden covers both.
+                        weatherLine.setText(line);
+                        weatherLine.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
+                    }
+                });
+                if (weatherBg == bg) bg.postDelayed(this, WEATHER_MS);
+            }
+        });
+    }
+
+    private void stopWeather() {
+        if (weatherThread == null) return;
+        weatherBg.removeCallbacksAndMessages(null);
+        weatherThread.quit();
+        weatherThread = null;
+        weatherBg = null;
+        // Keep the last line while paused, as the stats line does: the grid must not move under a focus.
+    }
+
+    /** The line to draw, or an empty string. Runs off the main thread and never throws. */
+    private String readWeatherLine() {
+        try {
+            Weather forecast = Weather.of(WeatherClient.readings(this, weatherSettings));
+            Weather.Summary summary = forecast.summarise(System.currentTimeMillis());
+            return WeatherText.line(summary, weatherSettings);
+        } catch (RuntimeException e) {
+            // The loop must survive anything the network or a payload can do to it.
+            android.util.Log.w(WeatherClient.TAG, "the weather line could not be drawn: " + e);
+            return "";
+        }
     }
 
     /** One quiet line, e.g. "CPU 8%  ·  Memory 430 MB free  ·  Storage 3.1 GB free". Runs off the main thread. */

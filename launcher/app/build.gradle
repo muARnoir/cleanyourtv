@@ -16,8 +16,8 @@ android {
         // Attune fork marker: upstream is at 13/3.4. The high code keeps `dumpsys package` and the
         // installer able to tell our build from an upstream release; the first component of the
         // name is upstream's, so a bug report still says which launcher it is about.
-        versionCode 1301
-        versionName '3.4-attune.1'
+        versionCode 1302
+        versionName '3.4-attune.2'
     }
 
     buildTypes {
@@ -43,6 +43,16 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+
+    testOptions {
+        unitTests {
+            // The weather suite parses a recorded MET Norway payload through WeatherClient.parse,
+            // which shares org.json with the app. On a JVM test that class is a stub unless a real
+            // implementation is on the test classpath (below), and a stub call would throw
+            // "not mocked" instead of failing the assertion that matters.
+            returnDefaultValues = true
+        }
+    }
 }
 
 dependencies {
@@ -50,4 +60,6 @@ dependencies {
     implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'
     // Test only (never in the APK): plain JVM tests for the module card validators, src/test.
     testImplementation 'junit:junit:4.13.2'
+    // Test only, real org.json for WeatherClient.parse (the app uses Android's own).
+    testImplementation 'org.json:json:20240303'
 }

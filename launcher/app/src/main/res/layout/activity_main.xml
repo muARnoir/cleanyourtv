@@ -297,6 +297,23 @@
                             android:letterSpacing="0.14"
                             android:textAllCaps="true"
                             android:visibility="gone" />
+
+                        <!-- The weather line, under the date and only when weather_show is on: a theme
+                             supplies the coordinates, the launcher fetches MET Norway and keeps the last
+                             answer in files/weather.json, so a reboot shows a temperature at once. -->
+                        <TextView
+                            android:id="@+id/weather"
+                            android:gravity="left"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:textColor="#B3FFFFFF"
+                            android:textSize="14sp"
+                            android:fontFamily="@string/font_regular"
+                            android:letterSpacing="0.06"
+                            android:visibility="gone" />
                     </LinearLayout>
                 </LinearLayout>
 
