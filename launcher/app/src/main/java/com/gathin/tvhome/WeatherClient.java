@@ -73,6 +73,7 @@ final class WeatherClient {
         double longitude = decimal(res.getString(R.string.weather_lon), 0);
         String unit = res.getString(R.string.weather_unit).trim();
         boolean credit = res.getBoolean(R.bool.weather_credit);
+        String lang = res.getString(R.string.weather_lang).trim();
         if (json != null) {
             show = bool(json, "weather_show", show);
             source = string(json, "weather_source", source);
@@ -81,8 +82,9 @@ final class WeatherClient {
             longitude = decimal(json.opt("weather_lon"), longitude);
             unit = string(json, "weather_unit", unit);
             credit = bool(json, "weather_credit", credit);
+            lang = string(json, "weather_lang", lang);
         }
-        return new Weather.Settings(show, source, place, latitude, longitude, unit, credit);
+        return new Weather.Settings(show, source, place, latitude, longitude, unit, credit, lang);
     }
 
     /**

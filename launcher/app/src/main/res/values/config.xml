@@ -484,6 +484,12 @@
          the same payload is drawn. -->
     <string name="weather_unit" translatable="false">c</string>
     <bool name="weather_credit">true</bool>
+    <!-- The language of the condition words and of the two temperature prefixes: "auto", "en" or "ru".
+         "auto" follows the device locale, and the box this was written on is ru-RU, so a Russian line is
+         what its owner sees without configuring anything. MET Norway's payload carries no language at all,
+         the words come from WeatherWords, so this key is the whole story of "the forecast in Russian".
+         Anything else is treated as "auto": a typo must not silently switch a Russian box to English. -->
+    <string name="weather_lang" translatable="false">auto</string>
 
     <!-- Each team's next game in the F1 panel's place under the clock, rotating with the theme's F1 weekend: the package
          of an add-on that publishes them (the Game Day add-on: io.github.justinnewman.gameday; contract in docs/modules.md).

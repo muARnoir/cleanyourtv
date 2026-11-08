@@ -66,9 +66,20 @@ final class Weather {
         final String unit;
         /** Whether the line carries the provider's credit. MET Norway's data is CC BY 4.0: keep it on. */
         final boolean credit;
+        /**
+         * "auto", "en" or "ru"; anything else is "auto". "auto" means the device locale, resolved by
+         * {@link #language()} -- the box this was measured on is set to {@code ru-RU}, so an English line
+         * there was the one thing a viewer noticed without being told what to look for.
+         */
+        final String lang;
 
         Settings(boolean show, String source, String place, double latitude, double longitude,
                  String unit, boolean credit) {
+            this(show, source, place, latitude, longitude, unit, credit, "auto");
+        }
+
+        Settings(boolean show, String source, String place, double latitude, double longitude,
+                 String unit, boolean credit, String lang) {
             this.show = show;
             this.source = source == null ? "" : source.trim().toLowerCase(Locale.ROOT);
             this.place = place == null ? "" : place.trim();
@@ -76,6 +87,18 @@ final class Weather {
             this.longitude = longitude;
             this.unit = "f".equalsIgnoreCase(String.valueOf(unit).trim()) ? "f" : "c";
             this.credit = credit;
+            this.lang = lang == null ? "auto" : lang.trim().toLowerCase(Locale.ROOT);
+        }
+
+        /**
+         * The language the line is written in: the setting when it names one we have, the device locale
+         * when it is "auto", English otherwise. A language we do not have is not a silent English line on
+         * a Russian box -- "auto" is the default, so an unknown value can only come from a typo.
+         */
+        String language() {
+            if (WeatherWords.speaks(lang)) return lang;
+            String device = String.valueOf(Locale.getDefault().getLanguage()).trim();
+            return WeatherWords.speaks(device) && !"auto".equals(device) ? device : WeatherWords.FALLBACK;
         }
 
         /**
@@ -140,8 +163,13 @@ final class Weather {
         return inside;
     }
 
-    /** Everything the line needs, or null when the series is empty. */
+    /** Everything the line needs, or null when the series is empty. English, for callers with no locale. */
     Summary summarise(long nowMillis) {
+        return summarise(nowMillis, "en");
+    }
+
+    /** The same, with the condition written in `language` (see {@link Settings#language()}). */
+    Summary summarise(long nowMillis, String language) {
         Reading now = current(nowMillis);
         if (now == null) return null;
         Double high = null;
@@ -150,7 +178,7 @@ final class Weather {
             if (high == null || reading.celsius > high) high = reading.celsius;
             if (low == null || reading.celsius < low) low = reading.celsius;
         }
-        return new Summary(condition(now.symbol), now.celsius, high, low);
+        return new Summary(condition(now.symbol, language), now.celsius, high, low);
     }
 
     /** Celsius to the requested unit. The one place a unit is converted, so it can be tested. */
@@ -165,77 +193,18 @@ final class Weather {
 
     /**
      * A readable condition for a MET Norway {@code symbol_code}: {@code partlycloudy_day} becomes
-     * "Partly cloudy".
+     * "Partly cloudy", or "Переменная облачность" in Russian.
      *
      * Words, not emoji: the launcher's header draws with a bundled text font, and a weather glyph would
-     * be a missing character there. The code is still data from the payload, so this is a lookup, not a
-     * second forecast.
+     * be a missing character there. The table itself is {@link WeatherWords}; this is the English
+     * shorthand kept for the tests and for callers that have no locale to offer.
      */
     static String condition(String symbol) {
-        if (symbol == null) return "";
-        String code = symbol.trim().toLowerCase(Locale.ROOT);
-        for (String suffix : new String[] {"_day", "_night", "_polartwilight"}) {
-            if (code.endsWith(suffix)) {
-                code = code.substring(0, code.length() - suffix.length());
-                break;
-            }
-        }
-        if (code.isEmpty()) return "";
-        String known = CONDITIONS.get(code);
-        if (known != null) return known;
-        // A code we have not seen: keep it readable rather than dropping the line's middle.
-        String words = code.replace("andthunder", ", thunder").replace('_', ' ');
-        return words.isEmpty() ? "" : Character.toUpperCase(words.charAt(0)) + words.substring(1);
+        return WeatherWords.condition(symbol, "en");
     }
 
-    /**
-     * The documented MET Norway symbol set, in words. A table on purpose: the codes are a published,
-     * finite list, and inventing a rule that turns "heavysleetshowersandthunder" into English would be
-     * cleverness the reader has to reverse-engineer.
-     */
-    private static final java.util.Map<String, String> CONDITIONS = buildConditions();
-
-    private static java.util.Map<String, String> buildConditions() {
-        java.util.Map<String, String> map = new java.util.HashMap<>();
-        map.put("clearsky", "Clear sky");
-        map.put("cloudy", "Cloudy");
-        map.put("fair", "Fair");
-        map.put("fog", "Fog");
-        map.put("partlycloudy", "Partly cloudy");
-        map.put("rain", "Rain");
-        map.put("rainandthunder", "Rain, thunder");
-        map.put("rainshowers", "Showers");
-        map.put("rainshowersandthunder", "Showers, thunder");
-        map.put("sleet", "Sleet");
-        map.put("sleetandthunder", "Sleet, thunder");
-        map.put("sleetshowers", "Sleet showers");
-        map.put("sleetshowersandthunder", "Sleet showers, thunder");
-        map.put("snow", "Snow");
-        map.put("snowandthunder", "Snow, thunder");
-        map.put("snowshowers", "Snow showers");
-        map.put("snowshowersandthunder", "Snow showers, thunder");
-        map.put("lightrain", "Light rain");
-        map.put("lightrainandthunder", "Light rain, thunder");
-        map.put("lightrainshowers", "Light showers");
-        map.put("lightrainshowersandthunder", "Light showers, thunder");
-        map.put("lightsleet", "Light sleet");
-        map.put("lightsleetandthunder", "Light sleet, thunder");
-        map.put("lightsleetshowers", "Light sleet showers");
-        map.put("lightsnow", "Light snow");
-        map.put("lightsnowandthunder", "Light snow, thunder");
-        map.put("lightsnowshowers", "Light snow showers");
-        map.put("heavyrain", "Heavy rain");
-        map.put("heavyrainandthunder", "Heavy rain, thunder");
-        map.put("heavyrainshowers", "Heavy showers");
-        map.put("heavyrainshowersandthunder", "Heavy showers, thunder");
-        map.put("heavysleet", "Heavy sleet");
-        map.put("heavysleetandthunder", "Heavy sleet, thunder");
-        map.put("heavysleetshowers", "Heavy sleet showers");
-        map.put("heavysleetshowersandthunder", "Heavy sleet showers, thunder");
-        map.put("heavysnow", "Heavy snow");
-        map.put("heavysnowandthunder", "Heavy snow, thunder");
-        map.put("heavysnowshowers", "Heavy snow showers");
-        map.put("heavysnowshowersandthunder", "Heavy snow showers, thunder");
-        return Collections.unmodifiableMap(map);
+    /** The same in a named language; unknown languages fall back to English. */
+    static String condition(String symbol, String language) {
+        return WeatherWords.condition(symbol, language);
     }
 }

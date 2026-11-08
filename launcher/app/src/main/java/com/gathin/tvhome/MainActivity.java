@@ -2345,7 +2345,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private String readWeatherLine() {
         try {
             Weather forecast = Weather.of(WeatherClient.readings(this, weatherSettings));
-            Weather.Summary summary = forecast.summarise(System.currentTimeMillis());
+            Weather.Summary summary = forecast.summarise(System.currentTimeMillis(),
+                    weatherSettings.language());
             return WeatherText.line(summary, weatherSettings);
         } catch (RuntimeException e) {
             // The loop must survive anything the network or a payload can do to it.

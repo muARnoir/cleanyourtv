@@ -9,6 +9,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -165,8 +166,17 @@ public class WeatherTest {
         assertEquals("c", new Weather.Settings(true, "met-no", "", 1, 1, "kelvin", true).unit);
     }
 
+    /**
+     * English on purpose: the JVM's default locale is whatever the build machine has, and these tests
+     * assert exact strings. Language behaviour has its own tests below, where it is stated instead of
+     * inherited.
+     */
     private static Weather.Settings settings(boolean show, double lat, double lon) {
-        return new Weather.Settings(show, "met-no", "Moscow", lat, lon, "c", true);
+        return new Weather.Settings(show, "met-no", "Moscow", lat, lon, "c", true, "en");
+    }
+
+    private static Weather.Settings russian(double lat, double lon) {
+        return new Weather.Settings(true, "met-no", "Москва", lat, lon, "c", true, "ru");
     }
 
     // -- the line --------------------------------------------------------------------------------
@@ -195,7 +205,58 @@ public class WeatherTest {
 
     @Test public void fahrenheitReachesTheScreen() {
         Weather.Summary summary = new Weather.Summary("Rain", 4, 4.0, 4.0);
-        String line = WeatherText.line(summary, new Weather.Settings(true, "met-no", "", 1, 1, "f", false));
+        String line = WeatherText.line(summary,
+                new Weather.Settings(true, "met-no", "", 1, 1, "f", false, "en"));
         assertEquals("39°  ·  Rain  ·  H 39° L 39°", line);
+    }
+
+    // -- the language of the line ----------------------------------------------------------------
+
+    @Test public void conditionsAreTranslatedNotTransliterated() {
+        assertEquals("Переменная облачность", Weather.condition("partlycloudy_day", "ru"));
+        assertEquals("Ясно", Weather.condition("clearsky_night", "ru"));
+        assertEquals("Сильный ливень, гроза", Weather.condition("heavyrainshowersandthunder_polartwilight", "ru"));
+        assertEquals("Туман", Weather.condition("fog", "ru"));
+        // A code we have never seen stays readable in either language.
+        assertEquals("Sandstorm", Weather.condition("sandstorm_day", "ru"));
+        assertEquals("", Weather.condition("", "ru"));
+        assertEquals("", Weather.condition(null, "ru"));
+    }
+
+    @Test public void everyCodeTheLineKnowsHasItsRussianWord() {
+        // The gap this closes: adding a symbol to one table only would leave an English word in the
+        // middle of a Russian line, which reads as a bug rather than as a missing translation.
+        for (String code : WeatherWords.codes()) {
+            String ru = Weather.condition(code, "ru");
+            assertNotNull(code, ru);
+            assertFalse("no Russian word for " + code, ru.isEmpty());
+            assertFalse("Russian word for " + code + " is still English",
+                    ru.equals(Weather.condition(code, "en")));
+        }
+    }
+
+    @Test public void anUnknownLanguageFallsBackToEnglishInsteadOfShowingNothing() {
+        assertEquals("Partly cloudy", Weather.condition("partlycloudy_day", "de"));
+        assertEquals("Partly cloudy", Weather.condition("partlycloudy_day", null));
+        assertEquals("H", WeatherWords.high("de"));
+        assertEquals("L", WeatherWords.low("de"));
+    }
+
+    @Test public void theRussianLineHasRussianPrefixes() {
+        Weather.Summary summary = new Weather.Summary(Weather.condition("partlycloudy_day", "ru"),
+                -4.2, 6.4, -0.6);
+        assertEquals("-4°  ·  Переменная облачность  ·  макс. 6° мин. -1°  ·  Москва  ·  MET Norway",
+                WeatherText.line(summary, russian(55.75, 37.61)));
+    }
+
+    @Test public void autoFollowsTheDeviceLocaleAndAnUnknownValueDoesNot() {
+        Weather.Settings auto = new Weather.Settings(true, "met-no", "", 1, 1, "c", true, "auto");
+        assertEquals(auto.language(), new Weather.Settings(
+                true, "met-no", "", 1, 1, "c", true, "").language());
+        assertTrue(WeatherWords.speaks(auto.language()));
+        // A typo must not silently turn the line English on a Russian box.
+        assertEquals(auto.language(),
+                new Weather.Settings(true, "met-no", "", 1, 1, "c", true, "русский").language());
+        assertEquals("ru", new Weather.Settings(true, "met-no", "", 1, 1, "c", true, " RU ").language());
     }
 }
