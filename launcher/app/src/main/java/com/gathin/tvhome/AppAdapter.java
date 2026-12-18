@@ -345,7 +345,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         items.clear();
         if (!rows.isEmpty()) {
-            items.addAll(rowItems(fresh));
+            items.addAll(rowItems(fresh, added));
         } else {
             items.addAll(fresh);
         }
@@ -357,7 +357,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
      * row appears there and nowhere else; tiles no row names are dropped, because the rows are the home
      * screen the theme asked for. A heading is not focusable: the D-pad walks tiles, not labels.
      */
-    private List<Entry> rowItems(List<Entry> fresh) {
+    private List<Entry> rowItems(List<Entry> fresh, Set<String> added) {
         Map<String, Entry> byPkg = new HashMap<>();
         for (Entry e : fresh) if (e.kind != Entry.EMPTY) byPkg.put(e.pkg, e);
         List<Entry> out = new ArrayList<>();
@@ -370,6 +370,21 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (tiles.isEmpty()) continue;   // an uninstalled row would draw a heading over nothing
             out.add(new Entry(Entry.ROW, row.title, new ComponentName(ctx, "row:" + row.title), null, null, null, 0));
             out.addAll(tiles);
+        }
+        // The rows name the whole home screen, so an app the owner added from the App library would be
+        // dropped here on the next reload (measured 2026-12-18: Add to Home saved the choice and the tile
+        // never appeared). It gets a row of its own, after the configured rows.
+        List<Entry> extra = new ArrayList<>();
+        for (String pkg : rows.extras(added)) {
+            if (extra.size() >= Rows.MAX_APPS) break;
+            Entry e = byPkg.remove(pkg);
+            if (e != null) extra.add(e);
+        }
+        if (!extra.isEmpty()) {
+            Collections.sort(extra, (a, b) -> a.label.compareToIgnoreCase(b.label));
+            out.add(new Entry(Entry.ROW, ctx.getString(R.string.library_added_row),
+                    new ComponentName(ctx, "row:added"), null, null, null, 0));
+            out.addAll(extra);
         }
         return out;
     }

@@ -106,6 +106,20 @@ final class Rows {
         return -1;
     }
 
+    /**
+     * Packages the owner added to Home from the App library that no configured row names. With {@code rows}
+     * in use the row list is the whole home screen, so an added app would otherwise vanish on the next
+     * reload: AppAdapter shows these under an "Added" heading instead.
+     */
+    List<String> extras(java.util.Collection<String> added) {
+        List<String> out = new ArrayList<>();
+        if (added == null) return out;
+        for (String pkg : added) {
+            if (pkg != null && !pkg.isEmpty() && !contains(pkg)) out.add(pkg);
+        }
+        return out;
+    }
+
     /** Index of the row whose package matches {@code key} (package, or package/class), or -1. */
     int indexOfKey(String key) {
         if (key == null) return -1;

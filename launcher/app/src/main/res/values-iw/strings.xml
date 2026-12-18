@@ -105,6 +105,7 @@
     <string name="library_add_home">הוספה למסך הבית</string>
     <string name="library_remove_shortcut">הסרה ממסך הבית</string>
     <string name="library_open">פתיחה</string>
+    <string name="library_added_row">נוספו</string>
     <string name="library_app_info">פרטי האפליקציה</string>
     <string name="library_save_failed">לא ניתן לשמור את קיצור הדרך</string>
     <string name="library_recent">חדשה · הוספה למסך הבית</string>

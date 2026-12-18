@@ -111,6 +111,7 @@
     <string name="library_add_home">Добавить на главный экран</string>
     <string name="library_remove_shortcut">Убрать с главного экрана</string>
     <string name="library_open">Открыть</string>
+    <string name="library_added_row">Добавленные</string>
     <string name="library_app_info">О приложении</string>
     <string name="library_save_failed">Не удалось сохранить ярлык</string>
     <string name="library_recent">Новое · Добавить на главный экран</string>
