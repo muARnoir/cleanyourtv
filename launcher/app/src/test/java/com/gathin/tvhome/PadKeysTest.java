@@ -67,4 +67,26 @@ public class PadKeysTest {
         cfg.put("BUTTON_B", "");
         assertEquals(PadKeys.BACK, PadKeys.parse(cfg).actionFor(KeyEvent.KEYCODE_BUTTON_B));
     }
+
+    @Test public void agentActionsMapOntoTheScriptSubcommands() {
+        assertEquals("enter", PadKeys.agentArgument(PadKeys.AGENT_ENTER));
+        assertEquals("escape", PadKeys.agentArgument(PadKeys.AGENT_ESCAPE));
+        assertEquals("stop", PadKeys.agentArgument(PadKeys.AGENT_STOP));
+        assertEquals("prev", PadKeys.agentArgument(PadKeys.AGENT_PREV));
+        assertEquals("next", PadKeys.agentArgument(PadKeys.AGENT_NEXT));
+        assertEquals("status", PadKeys.agentArgument(PadKeys.AGENT_STATUS));
+        assertEquals("", PadKeys.agentArgument(PadKeys.TILE_MENU));
+    }
+
+    @Test public void agentActionsAreBindableAndLeaveTheOtherButtonsAlone() {
+        Map<String, String> cfg = new LinkedHashMap<>();
+        cfg.put("BUTTON_A", PadKeys.AGENT_ENTER);
+        cfg.put("BUTTON_L2", PadKeys.AGENT_PREV);
+        PadKeys keys = PadKeys.parse(cfg);
+        assertEquals(PadKeys.AGENT_ENTER, keys.actionFor(KeyEvent.KEYCODE_BUTTON_A));
+        assertEquals(PadKeys.AGENT_PREV, keys.actionFor(KeyEvent.KEYCODE_BUTTON_L2));
+        assertEquals(PadKeys.BACK, keys.actionFor(KeyEvent.KEYCODE_BUTTON_B));
+        assertTrue(PadKeys.isAgentAction(PadKeys.AGENT_STATUS));
+        assertTrue(!PadKeys.isAgentAction(PadKeys.BACK));
+    }
 }

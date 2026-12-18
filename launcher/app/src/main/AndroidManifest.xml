@@ -24,6 +24,10 @@
     <!-- YaOS (Yandex TV OS): HDMI, AV and the tuner all play in com.yandex.tv.live, whose activities require
          this permission (protection level normal, so it is granted at install). Ignored on other TVs. -->
     <uses-permission android:name="yandex.tv.permission.ACCESS_TV_SOURCE" />
+    <!-- Agent bridge (attune fork): the launcher sends pad actions to Termux's RUN_COMMAND service
+         (~/.gcloud/pad.sh). Termux defines the permission as dangerous and it is granted by the
+         installer, so the launcher never holds it without the owner's pm grant. -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <!-- Android 11+ package visibility: lets the launcher list the TV apps it shows as tiles, and the
          apps that declare a module card (docs/specs/card.md). -->
@@ -71,6 +75,8 @@
         <!-- Coocaa OS sources for the Inputs menu (coocaa_sources); see CoocaaSources. -->
         <provider android:authorities="com.skyworth.tv.provider" />
         <provider android:authorities="com.skyworth.tv.sdk.provider" />
+        <!-- Agent bridge: lets the launcher resolve Termux's RUN_COMMAND service on Android 11+. -->
+        <package android:name="com.termux" />
     </queries>
 
     <application

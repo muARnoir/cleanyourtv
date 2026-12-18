@@ -1668,6 +1668,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (PadKeys.APPS.equals(action)) { onLibraryRequested(); return true; }
         if (PadKeys.ROW_PREV.equals(action)) { moveToRow(-1); return true; }
         if (PadKeys.ROW_NEXT.equals(action)) { moveToRow(1); return true; }
+        if (PadKeys.isAgentAction(action)) { sendAgentAction(PadKeys.agentArgument(action)); return true; }
         return true;   // a bound action the launcher does not implement yet still consumes the key
     }
 
@@ -1684,6 +1685,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (f != null) f.requestFocus(direction < 0 ? View.FOCUS_UP : View.FOCUS_DOWN);
     }
 
+
+    /**
+     * Agent bridge (PadAgent.java): asks Termux to run ~/.gcloud/pad.sh with the action's argument
+     * through the RUN_COMMAND service. Needs com.termux installed, allow-external-apps=true in its
+     * termux.properties and com.termux.permission.RUN_COMMAND granted to this app (the installer
+     * grants it with pm grant). A missing piece is reported on screen, never silently ignored.
+     */
+    private void sendAgentAction(String argument) {
+        if (PadAgent.send(this, argument)) return;
+        Toast.makeText(this, PadAgent.lastError(), Toast.LENGTH_SHORT).show();
+    }
 
     /** Adapter position of the focused tile, or -1 when focus is not on a tile. */
     private int focusedTilePosition() {
@@ -4008,6 +4020,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** True when the event belongs to a hold that opened the tile menu and must not reach the tile. */
     private boolean holdOk(KeyEvent event) {
+        // A bound to an agent action is the bridge's key, not the tile's OK: no long-press timer.
+        if (PadKeys.isAgentAction(padKeys.actionFor(event.getKeyCode()))) return false;
         if (!tileMenuEnabled || !isOkKey(event.getKeyCode())) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             if (event.getRepeatCount() == 0) {
