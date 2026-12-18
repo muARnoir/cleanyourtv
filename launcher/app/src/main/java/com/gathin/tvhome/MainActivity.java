@@ -54,6 +54,8 @@ import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.SoundEffectConstants;
@@ -134,6 +136,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The same opt-in menu is available from either hold-OK or the remote's Menu key. */
     private boolean tileMenuEnabled;
     private String inputAction;
+    /** Pad button to action from config.json pad_map; DEFAULT when the theme says nothing (PadKeys.java). */
+    private PadKeys padKeys = PadKeys.DEFAULT;
+    /** Analogue stick settings from config.json stick_*; DEFAULT when the theme says nothing (Sticks.java). */
+    private Sticks sticks = Sticks.DEFAULT;
+    /** Live stick deflection (-1..1) of the axes pushed right now; 0 means centred (no tick runs). */
+    private double stickX, stickY, stickZ, stickRz;
+    /** Below this an axis reads as centred: the pad's sticks rest a little off centre. */
+    private static final double IDLE_AXIS = 0.02;
+    /** Leftover travel between ticks, so a slow push still moves a whole tile or pixel. */
+    private double stickFocusTravel, stickScrollX, stickScrollY;
+    /** Which way the last focus step went, so turning the stick drops the leftover of the other way. */
+    private boolean stickFocusHorizontal;
+    private final Runnable stickTick = new Runnable() {
+        @Override public void run() {
+            if (!sticks.enabled() || !resumed) return;
+            tickSticks();
+            handler.postDelayed(this, Sticks.TICK_MS);
+        }
+    };
     private List<String> inputSources;
     private String inputUriScheme;
     private String sourcePanelService;
@@ -498,6 +519,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         openOnStartOnWake = OpenOnStart.onWake(cfg.openOnStartChoice, cfg.openOnStartOnWake);
         liveTvAction = cfg.liveTvAction;
         liveTvInputId = cfg.liveTvInputId;
+        padKeys = cfg.padKeys;
+        sticks = cfg.sticks;
         appLibraryEnabled = cfg.appLibrary;
         tileMenuEnabled = cfg.tileMenu;
         inputAction = cfg.inputAction;
@@ -681,7 +704,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         });
         ((GridLayoutManager) grid.getLayoutManager()).setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
-            @Override public int getSpanSize(int position) { return !singleRow && adapter != null && adapter.isLibraryAt(position) ? COLUMNS : 1; }
+            @Override public int getSpanSize(int position) { return !singleRow && adapter != null && (adapter.isLibraryAt(position) || adapter.isRowAt(position)) ? COLUMNS : 1; }
         });
         grid.setHasFixedSize(true);
         grid.setItemAnimator(null);
@@ -1329,6 +1352,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroArt.animate().cancel();
         handler.removeCallbacks(minuteTick);
         handler.removeCallbacks(openWhenOnline);
+        stopSticks();   // a stick held while Home went away must not keep a tick alive
         startPending = null;   // leaving Home before the network came back: the boot's app stays closed
         stopStats();
         stopWeather();
@@ -1429,6 +1453,116 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private static final int REORDER_ACCENT = 0xFF6EC1FF;
 
     /**
+     * The G Cloud's analogue sticks arrive as ordinary MotionEvents (SOURCE_JOYSTICK): the pad is a
+     * platform HID device (DEVICE-NOTES §10), so no mapper and no permission are involved. An axis
+     * event only comes in when the value changes, so this records where the stick is and
+     * {@link #stickTick} does the moving while it stays pushed.
+     */
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent event) {
+        if (!sticks.enabled() || !resumed) return super.onGenericMotionEvent(event);
+        if ((event.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK) {
+            return super.onGenericMotionEvent(event);
+        }
+        if (event.getAction() != MotionEvent.ACTION_MOVE) return super.onGenericMotionEvent(event);
+        if (openPopup != null || cardPrompt != null || reordering || dockEditing) {
+            stopSticks();
+            return super.onGenericMotionEvent(event);
+        }
+        stickX = axis(event, MotionEvent.AXIS_X);
+        stickY = axis(event, MotionEvent.AXIS_Y);
+        stickZ = axis(event, MotionEvent.AXIS_Z);
+        stickRz = axis(event, MotionEvent.AXIS_RZ);
+        handler.removeCallbacks(stickTick);
+        if (Math.abs(stickX) > IDLE_AXIS || Math.abs(stickY) > IDLE_AXIS
+                || Math.abs(stickZ) > IDLE_AXIS || Math.abs(stickRz) > IDLE_AXIS) {
+            handler.post(stickTick);
+        } else {
+            clearSticks();
+        }
+        return super.onGenericMotionEvent(event);
+    }
+
+    /** An axis as -1..1 of its own declared range; a device that reports none is taken at -1..1. */
+    private static double axis(MotionEvent event, int axis) {
+        InputDevice device = event.getDevice();
+        InputDevice.MotionRange range = device == null ? null : device.getMotionRange(axis, event.getSource());
+        if (range == null) return Sticks.normalise(event.getAxisValue(axis), -1f, 1f);
+        return Sticks.normalise(event.getAxisValue(axis), range.getMin(), range.getMax());
+    }
+
+    /** One frame of a held stick: the focus walks, or the grid scrolls, or nothing when centred. */
+    private void tickSticks() {
+        if (grid == null || adapter == null) return;
+        if (Math.abs(stickX) <= IDLE_AXIS && Math.abs(stickY) <= IDLE_AXIS
+                && Math.abs(stickZ) <= IDLE_AXIS && Math.abs(stickRz) <= IDLE_AXIS) {
+            stopSticks();               // the release event never came: stop the loop here
+            return;
+        }
+        if (Sticks.FOCUS.equals(sticks.mode)) {
+            tickFocus();
+            tickScroll(stickZ, stickRz);
+        } else if (Sticks.SCROLL.equals(sticks.mode)) {
+            tickScroll(stickX, stickY);
+        }
+    }
+
+    /**
+     * The left stick walks the focus, one tile per {@link Sticks#FOCUS_TICKS_PER_TILE} ticks at full
+     * push, through the same focus search the D-pad uses: that already knows the rows, their
+     * headings and the top bar.
+     */
+    private void tickFocus() {
+        double[] step = sticks.shape(stickX, stickY);
+        boolean horizontal = Math.abs(step[0]) > Math.abs(step[1]);
+        double push = horizontal ? step[0] : step[1];
+        if (push == 0) { stickFocusTravel = 0; return; }   // inside the dead zone
+        if (horizontal != stickFocusHorizontal) {          // changed direction: no leftover travel
+            stickFocusHorizontal = horizontal;
+            stickFocusTravel = 0;
+        }
+        stickFocusTravel += push / Sticks.FOCUS_TICKS_PER_TILE;
+        if (Math.abs(stickFocusTravel) < 1.0) return;
+        int direction = stickFocusTravel > 0 ? 1 : -1;
+        stickFocusTravel -= direction;
+        View focused = getCurrentFocus();
+        if (focused == null) return;
+        int viewDirection;
+        if (horizontal) viewDirection = direction > 0 ? View.FOCUS_RIGHT : View.FOCUS_LEFT;
+        else viewDirection = direction > 0 ? View.FOCUS_DOWN : View.FOCUS_UP;
+        View next = focused.focusSearch(viewDirection);
+        if (next != null && next != focused) next.requestFocus(viewDirection);
+    }
+
+    /** A stick scrolls the grid: whole pixels only, the fraction waits for the next tick. */
+    private void tickScroll(double x, double y) {
+        double[] step = sticks.shape(x, y);
+        stickScrollX += step[0] * Sticks.SCROLL_PX_PER_TICK;
+        stickScrollY += step[1] * Sticks.SCROLL_PX_PER_TICK;
+        int dx = (int) stickScrollX;
+        int dy = (int) stickScrollY;
+        if (dx == 0 && dy == 0) return;
+        stickScrollX -= dx;
+        stickScrollY -= dy;
+        if (dx != 0 && !grid.canScrollHorizontally(dx > 0 ? 1 : -1)) dx = 0;
+        if (dy != 0 && !grid.canScrollVertically(dy > 0 ? 1 : -1)) dy = 0;
+        if (dx != 0 || dy != 0) grid.scrollBy(dx, dy);
+    }
+
+    /** Stops the held-stick loop, for onPause and for any overlay that takes the sticks over. */
+    private void stopSticks() {
+        handler.removeCallbacks(stickTick);
+        clearSticks();
+    }
+
+    private void clearSticks() {
+        stickX = stickY = stickZ = stickRz = 0;
+        stickFocusTravel = 0;
+        stickScrollX = 0;
+        stickScrollY = 0;
+    }
+
+    /**
      * Reorder mode (top-bar button). While it is on, every key comes here first:
      * - nothing carried: arrows move focus as usual; OK on a tile picks it up instead of opening the app;
      *   Back ends the mode and saves the order.
@@ -1445,6 +1579,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 homeHoldAppKeys.get(event.getKeyCode()))) return true;
         if (handleSettingsKey(event)) return true;
         if (holdOk(event)) return true;
+        if (handlePadButton(event)) return true;
         if (tileMenuEnabled && !reordering && openPopup == null && cardPrompt == null
                 && event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
             int position = focusedTilePosition();
@@ -1501,6 +1636,54 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         return super.dispatchKeyEvent(event);   // arrows navigate; OK on a top-bar pill works as usual
     }
+    /**
+     * Gamepad buttons, from config.json `pad_map` (PadKeys.java). Only while the launcher is the
+     * focused window and no overlay is up: the tile menu and the library pill own their keys then.
+     * Returns true when the button was used, so it never falls through to the activity's own view
+     * focus handling (a BUTTON_A on a tile is the tile's own OK, handled before this runs).
+     */
+    private boolean handlePadButton(KeyEvent event) {
+        if (!resumed || reordering || dockEditing) return false;
+        if (openPopup != null || cardPrompt != null) return false;
+        int code = event.getKeyCode();
+        if (!PadKeys.isPadButton(code)) return false;
+        String action = padKeys.actionFor(code);
+        if (action.isEmpty()) return false;
+        if (event.getAction() != KeyEvent.ACTION_UP) return true;   // act on release, like MENU does
+        if (PadKeys.TILE_MENU.equals(action)) {
+            int position = focusedTilePosition();
+            if (position >= 0 && position < adapter.appCount()
+                    && adapter.packageAt(position) != null
+                    && !getPackageName().equals(adapter.packageAt(position))) {
+                onTileLongPress(position, getCurrentFocus());
+            }
+            return true;
+        }
+        if (PadKeys.BACK.equals(action)) {
+            if (openPopup != null) { openPopup.dismiss(); return true; }
+            if (grid.hasFocus()) return true;   // home screen: B must not leave the launcher
+            firstTopButton().requestFocus();
+            return true;
+        }
+        if (PadKeys.APPS.equals(action)) { onLibraryRequested(); return true; }
+        if (PadKeys.ROW_PREV.equals(action)) { moveToRow(-1); return true; }
+        if (PadKeys.ROW_NEXT.equals(action)) { moveToRow(1); return true; }
+        return true;   // a bound action the launcher does not implement yet still consumes the key
+    }
+
+    /**
+     * Jumps to the nearest tile row up (direction -1) or down (+1) when named rows are in use; with
+     * the plain grid it just nudges focus, which is what D-pad does anyway.
+     */
+    private void moveToRow(int direction) {
+        int position = focusedTilePosition();
+        if (position < 0 || position >= adapter.appCount()) return;
+        int target = adapter.rowStepPosition(position, direction, COLUMNS);
+        if (target >= 0) { focusTile(target); return; }
+        View f = getCurrentFocus();
+        if (f != null) f.requestFocus(direction < 0 ? View.FOCUS_UP : View.FOCUS_DOWN);
+    }
+
 
     /** Adapter position of the focused tile, or -1 when focus is not on a tile. */
     private int focusedTilePosition() {
@@ -2741,9 +2924,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (vh != null) {
             View card = vh.itemView.findViewById(R.id.card);
             // Already focused (e.g. back from an app): no focus change fires, so restore the glass by hand.
+            // A row heading (isRowAt) has no card at all; focusablePosition already skips it, this is the belt.
+            if (card == null) return;
             if (card.isFocused()) onTileFocused(pos, card);
             else card.requestFocus();
-            return;
         }
         // Not laid out yet: scroll there, then focus once the scroll settles.
         if (!animations) {

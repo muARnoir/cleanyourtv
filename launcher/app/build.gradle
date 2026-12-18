@@ -18,8 +18,8 @@ android {
         // name is upstream's, so a bug report still says which launcher it is about. Raised with
         // every behavioural change (1301 -> 1302 was the overlay, 1303 is the Russian weather line),
         // so `dumpsys package` answers "did the install take?" without guessing from the date.
-        versionCode 1303
-        versionName '3.4-attune.3'
+        versionCode 1401
+        versionName '3.5-gcloud.1'
     }
 
     buildTypes {

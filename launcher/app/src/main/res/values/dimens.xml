@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Row headings from config.json `rows` (Rows.java, row_title.xml). Values are dp; the launcher's other
+     spacing lives in AppAdapter constants, so these exist only to keep the XML free of magic numbers. -->
+<resources>
+    <dimen name="row_title_margin">22dp</dimen>
+    <dimen name="row_title_top">18dp</dimen>
+    <dimen name="row_title_bottom">6dp</dimen>
+    <dimen name="row_title_text">16sp</dimen>
+</resources>

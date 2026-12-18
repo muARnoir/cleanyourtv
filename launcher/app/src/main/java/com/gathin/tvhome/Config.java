@@ -41,6 +41,8 @@ final class Config {
     static final String WALLPAPER_NAME = "wallpaper.jpg";
     static final String SETTINGS_NAME = "launcher_settings";
     static final String ROWS_BELOW_DOCK_KEY = "rows_below_dock";
+    /** Named rows of apps, from config.json `rows`; EMPTY keeps the dock-and-grid home (Rows.java). */
+    final Rows rows;
     static final String WALLPAPER_CHOICE_KEY = "wallpaper_choice";
     static final String DOCK_OPACITY_KEY = "dock_opacity";
     static final String CLOCK_FORMAT_KEY = "clock_format";
@@ -58,6 +60,10 @@ final class Config {
     private static final String THEME_SIGNATURE_KEY = "theme_signature";
 
     final List<String> dockApps;
+    /** Pad button to action, from config.json `pad_map`; DEFAULT when the key is absent (PadKeys.java). */
+    final PadKeys padKeys;
+    /** What the analogue sticks do, from config.json `stick_*`; DEFAULT when the keys are absent (Sticks.java). */
+    final Sticks sticks;
     /** Grid apps fill the dock slots dock_apps leaves free (config.xml, fill_dock); on by default, false leaves the slots empty. */
     final boolean fillDock;
     final List<String> hiddenApps;
@@ -297,9 +303,12 @@ final class Config {
                    boolean handleViewInputs, boolean tileMenu, boolean dockEvenPadding, boolean dockBand, boolean cinematicDots, boolean cinematicWhiteFocus, boolean wifiStatusColor, int cinematicScrim, int cinematicArt,
                    Map<String, Set<String>> wallpaperMoods, boolean gamepadPassthrough, boolean consumeVolumeKeys, boolean homeIgnoreChannelKeys, boolean powerOnHome, boolean homeLongPressHome, boolean wifiStatusWarnings, List<String> topBarApps, boolean showGreeting, boolean headerWhite, boolean clockWallpaper, int clockWallpaperDim, boolean clockGlow, String glassStyle, boolean singleRow, boolean dockBandAll, boolean lunarDate, int lunarUtcOffset, boolean dateBelowClock, boolean vpnPill, String locale, boolean powerOnHomeAlways, boolean inputsConnectedOnly, boolean inputsCecStateOnly,
                    int openOnStartNetworkWait, boolean openOnStartOnWake, boolean iconOnlyVpn, String clockFormat, boolean backOpensClock, boolean glowSnap,
-                   Weather.Settings weather) {
-        this.handleViewInputs = handleViewInputs;
+                 Weather.Settings weather, Rows rows, PadKeys padKeys, Sticks sticks) {
         this.tileMenu = tileMenu;
+        this.handleViewInputs = handleViewInputs;
+        this.rows = rows;
+        this.padKeys = padKeys;
+        this.sticks = sticks;
         this.inputKeycodes = inputKeycodes;
         this.appKeys = Collections.unmodifiableList(appKeys);
         this.keyFilter = keyFilter;
@@ -725,9 +734,25 @@ final class Config {
                 Math.max(0, Math.min(90, clockWallpaperDim)), clockGlow, glassStyle, singleRow && dockRow, dockBandAll, lunar, lunarOffset,
                 dateBelowClock, vpnPill, locale, powerOnHomeAlways, inputsConnectedOnly, inputsCecStateOnly,
                 Math.max(0, Math.min(600, openOnStartNetworkWait)), openOnStartOnWake, iconOnlyVpn, clockFormat, backOpensClock, glowSnap,
-                WeatherClient.settings(res, json));
+                WeatherClient.settings(res, json), Rows.parse(json), PadKeys.parse(padMap(json)), Sticks.parse(json));
     }
-
+    /**
+     * {@code "pad_map": {"BUTTON_X": "tile_menu", "BUTTON_B": "back"}}: pad button name to action.
+     * A non-string value or an unknown action is skipped by PadKeys.parse, not here.
+     */
+    private static Map<String, String> padMap(JSONObject json) {
+        Map<String, String> out = new HashMap<>();
+        if (json == null) return out;
+        Object raw = json.opt("pad_map");
+        if (!(raw instanceof JSONObject)) return out;
+        JSONObject map = (JSONObject) raw;
+        for (java.util.Iterator<String> it = map.keys(); it.hasNext(); ) {
+            String button = it.next();
+            Object value = map.opt(button);
+            if (value instanceof String) out.put(button, ((String) value).trim());
+        }
+        return out;
+    }
     /**
      * {@code "race_calendar": [{"round": 18, "name": "United States Grand Prix", "place": "Austin",
      * "sessions": [{"name": "FP1", "start": "2026-10-23T17:30:00Z"}, ...]}, ...]}. A race or session that does

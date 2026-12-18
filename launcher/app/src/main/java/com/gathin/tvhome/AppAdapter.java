@@ -66,7 +66,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     static final class Entry {
-        static final int APP = 0, HOME_SETTINGS = 1, CARD = 2, EMPTY = 3;
+        static final int APP = 0, HOME_SETTINGS = 1, CARD = 2, EMPTY = 3, ROW = 4;
 
         final int kind;
         final String label;
@@ -221,6 +221,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** Packages drawn from their icon and name even when they have a banner (config.xml icon_tiles). */
     private final Set<String> iconTiles;
     private final List<Entry> items = new ArrayList<>();
+    /** Named rows from config.json `rows`; EMPTY keeps the dock-and-grid home of 3.4-attune.3 (Rows.java). */
+    private final Rows rows;
 
     AppAdapter(Context ctx, TileListener listener, int dockSize, Config cfg) {
         this.ctx = ctx;
@@ -241,6 +243,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.dockRow = cfg.dockRow;
         this.singleRow = cfg.singleRow;
         this.restNameAlpha = cfg.alwaysShowNames ? 0.75f : 0f;
+        this.rows = cfg.rows;
         this.cinematic = cfg.cinematicHome;
         this.launchActions = cfg.launchActions;
         this.iconTiles = new HashSet<>(Arrays.asList(ctx.getResources().getStringArray(R.array.icon_tiles)));
@@ -341,8 +344,39 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     null, null, null, 0));
         }
         items.clear();
-        items.addAll(fresh);
+        if (!rows.isEmpty()) {
+            items.addAll(rowItems(fresh));
+        } else {
+            items.addAll(fresh);
+        }
         notifyDataSetChanged();
+    }
+
+    /**
+     * Lays the tiles out row by row, each row preceded by its heading (Rows.java). A package named in a
+     * row appears there and nowhere else; tiles no row names are dropped, because the rows are the home
+     * screen the theme asked for. A heading is not focusable: the D-pad walks tiles, not labels.
+     */
+    private List<Entry> rowItems(List<Entry> fresh) {
+        Map<String, Entry> byPkg = new HashMap<>();
+        for (Entry e : fresh) if (e.kind != Entry.EMPTY) byPkg.put(e.pkg, e);
+        List<Entry> out = new ArrayList<>();
+        for (Rows.Row row : rows.all()) {
+            List<Entry> tiles = new ArrayList<>();
+            for (String pkg : row.apps) {
+                Entry e = byPkg.remove(pkg);
+                if (e != null) tiles.add(e);
+            }
+            if (tiles.isEmpty()) continue;   // an uninstalled row would draw a heading over nothing
+            out.add(new Entry(Entry.ROW, row.title, new ComponentName(ctx, "row:" + row.title), null, null, null, 0));
+            out.addAll(tiles);
+        }
+        return out;
+    }
+
+    /** True when the adapter is showing named rows; the dock and empty slots are then not drawn. */
+    boolean hasRows() {
+        return !rows.isEmpty();
     }
 
     /** icon_tiles: the app's icon centred on a dark banner-shaped tile, for apps whose own banner crops badly. */
@@ -398,6 +432,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        if (viewType == 2) {
+            View titleRow = LayoutInflater.from(ctx).inflate(R.layout.row_title, parent, false);
+            return new RecyclerView.ViewHolder(titleRow) { };
+        }
         if (viewType == 1) {
             View row = LayoutInflater.from(ctx).inflate(R.layout.row_app_library, parent, false);
             View button = row.findViewById(R.id.btnLibrary);
@@ -459,6 +497,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     @SuppressWarnings("deprecation")
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         if (isLibraryAt(position)) return;
+        if (isRowAt(position)) {
+            // Row heading (viewType 2): the title is the only content, and it takes no focus.
+            ((TextView) holder.itemView.findViewById(R.id.rowTitle)).setText(items.get(position).label);
+            holder.itemView.setFocusable(false);
+            return;
+        }
         Holder h = (Holder) holder;
         Entry e = items.get(position);
         if (e.kind == Entry.EMPTY) {
@@ -571,7 +615,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     boolean isLibraryAt(int position) { return showLibrary && position == items.size(); }
 
-    @Override public int getItemViewType(int position) { return isLibraryAt(position) ? 1 : 0; }
+    @Override public int getItemViewType(int position) { return isLibraryAt(position) ? 1 : (isRowAt(position) ? 2 : 0); }
+
+    /** A row heading: not a tile, not focusable, takes the whole width (SpanSizeLookup in MainActivity). */
+    boolean isRowAt(int position) { return position >= 0 && position < items.size() && items.get(position).kind == Entry.ROW; }
 
     boolean containsPackage(String pkg) {
         for (Entry entry : items) if (entry.pkg.equals(pkg)) return true;
@@ -655,9 +702,46 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return emptySlots > 0 ? docked : dockSize;
     }
 
-    /** A position focus can land on: an empty dock slot gives the last dock app. */
+    /** A position focus can land on: an empty dock slot gives the last dock app, a row heading gives the next tile. */
     int focusablePosition(int position) {
-        return DockSlots.focusable(position, docked, emptySlots);
+        int p = DockSlots.focusable(position, docked, emptySlots);
+        if (!rows.isEmpty()) {
+            // A heading is not a tile (isRowAt): walk forward to the first tile, or back to the last one.
+            while (p < items.size() && isRowAt(p)) p++;
+            if (p >= items.size()) {
+                p = Math.min(position, items.size() - 1);
+                while (p >= 0 && isRowAt(p)) p--;
+                if (p < 0) p = 0;
+            }
+        }
+        return p;
+    }
+
+    /**
+     * The tile in the next row up (-1) or down (+1) from {@code position}, in the same column where
+     * the row has one, else the row's last tile. Returns -1 when there is no such row, which leaves
+     * the caller to fall back to the view's own focus search. With named rows the headings are
+     * skipped, since they take no focus.
+     */
+    int rowStepPosition(int position, int direction, int columns) {
+        if (position < 0 || position >= items.size() || columns <= 0) return -1;
+        if (rows.isEmpty()) return -1;   // plain grid: the framework's focus search is already right
+        int col = 0;
+        int i = position;
+        while (i >= 0 && !isRowAt(i)) { col++; i--; }
+        col = (col - 1) % columns;      // 0-based column inside its row
+        int step = direction < 0 ? -1 : 1;
+        int j = position + step;
+        while (j >= 0 && j < items.size() && !isRowAt(j)) j += step;   // cross the current row
+        while (j >= 0 && j < items.size() && isRowAt(j)) j += step;    // and its heading
+        if (j < 0 || j >= items.size()) return -1;
+        // j is the first tile of the next row: take the same column when it exists.
+        int start = j;
+        int end = start;
+        while (end + 1 < items.size() && !isRowAt(end + 1)) end++;
+        int want = Math.min(start + col, end);
+        for (int k = want; k >= start; k--) if (!isRowAt(k)) return k;
+        return start;
     }
 
     String labelAt(int position) {
