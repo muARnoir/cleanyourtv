@@ -89,4 +89,13 @@ public class PadKeysTest {
         assertTrue(PadKeys.isAgentAction(PadKeys.AGENT_STATUS));
         assertTrue(!PadKeys.isAgentAction(PadKeys.BACK));
     }
+
+    @Test public void installActionMapsOntoTheInstallSubcommand() {
+        assertEquals("install", PadKeys.agentArgument(PadKeys.AGENT_INSTALL));
+        assertTrue(PadKeys.isAgentAction(PadKeys.AGENT_INSTALL));
+        Map<String, String> cfg = new LinkedHashMap<>();
+        cfg.put("BUTTON_MODE", PadKeys.AGENT_INSTALL);
+        assertEquals(PadKeys.AGENT_INSTALL,
+                PadKeys.parse(cfg).actionFor(KeyEvent.KEYCODE_BUTTON_MODE));
+    }
 }

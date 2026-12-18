@@ -35,16 +35,19 @@ final class PadKeys {
     static final String AGENT_PREV = "agent_prev";
     static final String AGENT_NEXT = "agent_next";
     static final String AGENT_STATUS = "agent_status";
+    /** Install the newest APK in shared Download via Termux's on-device adb client. */
+    static final String AGENT_INSTALL = "agent_install";
 
     static final String[] ACTIONS = {
             TILE_MENU, ROW_PREV, ROW_NEXT, BACK, KEYBOARD, APPS, SEARCH,
-            AGENT_ENTER, AGENT_ESCAPE, AGENT_STOP, AGENT_PREV, AGENT_NEXT, AGENT_STATUS
+            AGENT_ENTER, AGENT_ESCAPE, AGENT_STOP, AGENT_PREV, AGENT_NEXT, AGENT_STATUS, AGENT_INSTALL
     };
 
     /** True when the action is one the Termux bridge understands (PadAgent.java). */
     static boolean isAgentAction(String action) {
         return AGENT_ENTER.equals(action) || AGENT_ESCAPE.equals(action) || AGENT_STOP.equals(action)
-                || AGENT_PREV.equals(action) || AGENT_NEXT.equals(action) || AGENT_STATUS.equals(action);
+                || AGENT_PREV.equals(action) || AGENT_NEXT.equals(action) || AGENT_STATUS.equals(action)
+                || AGENT_INSTALL.equals(action);
     }
 
     /** The pad.sh argument an agent action stands for, or "" when it is not an agent action. */
@@ -55,6 +58,7 @@ final class PadKeys {
         if (AGENT_PREV.equals(action)) return "prev";
         if (AGENT_NEXT.equals(action)) return "next";
         if (AGENT_STATUS.equals(action)) return "status";
+        if (AGENT_INSTALL.equals(action)) return "install";
         return "";
     }
 
