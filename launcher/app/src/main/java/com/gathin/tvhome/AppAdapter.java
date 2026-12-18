@@ -345,7 +345,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         items.clear();
         if (!rows.isEmpty()) {
-            items.addAll(rowItems(fresh, added));
+            items.addAll(rowItems(fresh, added, removed));
         } else {
             items.addAll(fresh);
         }
@@ -357,13 +357,16 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
      * row appears there and nowhere else; tiles no row names are dropped, because the rows are the home
      * screen the theme asked for. A heading is not focusable: the D-pad walks tiles, not labels.
      */
-    private List<Entry> rowItems(List<Entry> fresh, Set<String> added) {
+    private List<Entry> rowItems(List<Entry> fresh, Set<String> added, Set<String> removed) {
         Map<String, Entry> byPkg = new HashMap<>();
         for (Entry e : fresh) if (e.kind != Entry.EMPTY) byPkg.put(e.pkg, e);
         List<Entry> out = new ArrayList<>();
         for (Rows.Row row : rows.all()) {
             List<Entry> tiles = new ArrayList<>();
             for (String pkg : row.apps) {
+                // "Remove from Home" on a row tile (the tile menu): library_home_removed.txt wins over the
+                // configured row, so the tile disappears until it is added back from the App library.
+                if (removed.contains(pkg)) continue;
                 Entry e = byPkg.remove(pkg);
                 if (e != null) tiles.add(e);
             }
