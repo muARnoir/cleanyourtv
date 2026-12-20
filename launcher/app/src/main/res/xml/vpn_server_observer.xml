@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reads only Incy's own screen to cache the connected server's name for Home's status bar.
+     No key filtering and no event types from the HOME-key service: Incy alone is whitelisted below. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeAllMask"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/vpn_server_observer_description"
+    android:notificationTimeout="100"
+    android:packageNames="llc.itdev.incy" />

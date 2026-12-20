@@ -247,6 +247,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Optional time-of-day backdrop (config.xml, sky_intensity); 0 keeps it hidden. */
     private SkyView sky;
     private String vpnApp;
+    /** Connected server name cached by VpnServerObserver from Incy's own screen; "" until it has read one. */
+    private String vpnServer = "";
+    /** Package that owns the active VPN network, so a cached Incy server is never shown for Happ. */
+    private String vpnOwnerPkg = "";
     /** status_bar: network, VPN, ping and link bandwidth, refreshed with the network pills (config.json). */
     private LinearLayout statusBar;
     private TextView statusNet, statusVpn, statusPing, statusBw;
@@ -1160,6 +1164,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         restartIdleClock();
+        refreshVpnServer();
         if (statusBarOn) {
             updateStatusBar();
             probePing();
@@ -4402,6 +4407,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         statusPing = findViewById(R.id.statusPing);
         statusBw = findViewById(R.id.statusBw);
         statusBarOn = cfg.statusBar;
+        refreshVpnServer();
         statusPingHost = cfg.statusPingHost;
         statusPingInterval = cfg.statusPingInterval;
         statusBar.setVisibility(statusBarOn ? View.VISIBLE : View.GONE);
@@ -4464,10 +4470,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (online && bw.isEmpty() && !liveBw.isEmpty()) bw = liveBw;
         if (!vpnUp) vpnState = vpnApp.isEmpty() ? "" : getString(R.string.vpn_off);
+        else if (!vpnServer.isEmpty() && "llc.itdev.incy".equals(vpnOwnerPkg)) vpnState = vpnServer;
         setStatusText(statusNet, net);
         setStatusText(statusVpn, vpnState);
         setStatusText(statusPing, statusPingHost.isEmpty() ? "PING —" : "PING " + lastPing);
         setStatusText(statusBw, bw);
+    }
+
+    /** The observer writes Incy's selected server here; Home reads it on resume, before the first draw. */
+    private void refreshVpnServer() {
+        try {
+            vpnServer = getSharedPreferences(VpnServerObserver.PREFS, MODE_PRIVATE)
+                    .getString(VpnServerObserver.KEY_SERVER, "").trim();
+        } catch (Exception ignored) {
+            vpnServer = "";
+        }
     }
 
     /** Bytes since boot -> Mb/s between refreshes. Needs no permission; the first sample, a counter reset
@@ -4496,14 +4513,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The VPN app's own label when the network exposes an app uid, else the configured vpn_app, else "VPN". */
     private String vpnOwnerLabel(NetworkCapabilities caps) {
+        vpnOwnerPkg = "";
         int uid = caps.getOwnerUid();
         if (uid > 10000) {
             String[] packages = getPackageManager().getPackagesForUid(uid);
             if (packages != null && packages.length > 0) {
+                vpnOwnerPkg = packages[0];
                 String label = appLabel(packages[0]);
                 if (!label.isEmpty()) return label;
             }
         }
+        vpnOwnerPkg = vpnApp;
         String label = vpnApp.isEmpty() ? "" : appLabel(vpnApp);
         return label.isEmpty() ? getString(R.string.vpn) : label;
     }
