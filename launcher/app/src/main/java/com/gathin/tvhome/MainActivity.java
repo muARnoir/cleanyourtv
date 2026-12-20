@@ -266,6 +266,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private long lastPingStart;
     private final java.util.concurrent.ExecutorService statusExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
+    /** One early refresh after returning from a long pause, so live BW does not wait a whole interval. */
+    private final Runnable statusQuickTick = new Runnable() {
+        @Override public void run() {
+            if (resumed && statusBarOn) updateStatusBar();
+        }
+    };
     /** Periodic refresh: only while Home is in front and the row is on, so another app never pays for it. */
     private final Runnable statusTick = new Runnable() {
         @Override public void run() {
@@ -1170,6 +1176,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             probePing();
             handler.removeCallbacks(statusTick);
             handler.postDelayed(statusTick, statusPingInterval * 1000L);
+            // A long pause drops the last traffic sample; fetch a fresh pair soon instead of showing
+            // only the link rate until the next full interval.
+            handler.removeCallbacks(statusQuickTick);
+            handler.postDelayed(statusQuickTick, 2000);
         }
         promptsPaused = false;
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
@@ -1389,6 +1399,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         handler.removeCallbacks(minuteTick);
         handler.removeCallbacks(openWhenOnline);
         handler.removeCallbacks(statusTick);
+        handler.removeCallbacks(statusQuickTick);
         stopSticks();   // a stick held while Home went away must not keep a tick alive
         startPending = null;   // leaving Home before the network came back: the boot's app stays closed
         stopStats();
@@ -4413,7 +4424,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         statusBar.setVisibility(statusBarOn ? View.VISIBLE : View.GONE);
     }
 
-    /** Network, VPN label, live traffic and Wi-Fi link rate, all without leaving the main thread. */
+    /** Network, VPN label and measured traffic, all without leaving the main thread. */
     private void updateStatusBar() {
         if (!statusBarOn || statusBar == null) return;
         sampleTraffic();
@@ -4447,15 +4458,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 }
                 if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue;
                 online = true;
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                    int down = caps.getLinkDownstreamBandwidthKbps();
-                    int up = caps.getLinkUpstreamBandwidthKbps();
-                    // Link rate is the pipe's capacity; liveBw above is what actually flows through it.
-                    if (down > 0 || up > 0) {
-                        bw = (liveBw.isEmpty() ? "" : liveBw + " · ")
-                                + "link \u2193" + down / 1000 + " \u2191" + up / 1000 + " Mb/s";
-                    }
-                } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                // Link-rate estimates from NetworkCapabilities are not displayed: on this box the Wi-Fi
+                // link says 866 Mbps while the upstream is 250 Mbps and Incy tunnels abroad. Only the
+                // measured byte delta in sampleTraffic() is trustworthy.
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
                     net = getString(R.string.ethernet);
                 }
             }
@@ -4468,7 +4474,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // Android hides the SSID without location permission; "Wi-Fi" still says what kind of link it is.
             net = getString(R.string.wifi);
         }
-        if (online && bw.isEmpty() && !liveBw.isEmpty()) bw = liveBw;
+        if (online && bw.isEmpty() && !liveBw.isEmpty()) bw = liveBw + " Mb/s";
         if (!vpnUp) vpnState = vpnApp.isEmpty() ? "" : getString(R.string.vpn_off);
         else if (!vpnServer.isEmpty() && "llc.itdev.incy".equals(vpnOwnerPkg)) vpnState = vpnServer;
         setStatusText(statusNet, net);
