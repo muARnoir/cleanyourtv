@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
@@ -26,7 +27,16 @@ public class VpnServerObserver extends AccessibilityService {
     public static final String KEY_SERVER = "vpn_server";
     private static final String INCY = "llc.itdev.incy";
 
+    /** restore_key_services was on when the config was read: ServiceRepair puts this helper back after a force stop. */
+    private boolean repairRecord;
     private long lastScan;
+
+    @Override
+    public void onServiceConnected() {
+        Config config = Config.load(this);
+        repairRecord = config.restoreKeyServices;
+        if (repairRecord) ServiceRepair.connected(this, getClass());
+    }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -40,6 +50,13 @@ public class VpnServerObserver extends AccessibilityService {
         if (!server.equals(prefs.getString(KEY_SERVER, ""))) {
             prefs.edit().putString(KEY_SERVER, server).apply();
         }
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        // Unbound by Android: the user turned the helper off, so Home must not put it back.
+        if (repairRecord) ServiceRepair.disconnected(this, getClass());
+        return super.onUnbind(intent);
     }
 
     @Override
