@@ -17,10 +17,10 @@ android {
         // installer able to tell our build from an upstream release; the first component of the
         // name is upstream's, so a bug report still says which launcher it is about. Raised with
         // every behavioural change (1301 -> 1302 was the overlay, 1303 the Russian weather line, 1401 the G Cloud
-        // fork's rows/pad/sticks, 1402 the agent bridge, 1403 library add-to-home under rows, 1404 remove-from-home under rows, 1405 on-device APK install, 1406 network status bar),
+        // fork's rows/pad/sticks, 1402 the agent bridge, 1403 library add-to-home under rows, 1404 remove-from-home under rows, 1405 on-device APK install, 1406 network status bar, 1407 live traffic next to the link rate),
         // so `dumpsys package` answers "did the install take?" without guessing from the date.
-        versionCode 1406
-        versionName '3.5-gcloud.6'
+        versionCode 1407
+        versionName '3.5-gcloud.7'
     }
 
     buildTypes {
