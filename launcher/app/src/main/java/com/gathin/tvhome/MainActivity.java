@@ -247,6 +247,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Optional time-of-day backdrop (config.xml, sky_intensity); 0 keeps it hidden. */
     private SkyView sky;
     private String vpnApp;
+    /** status_bar: network, VPN, ping and link bandwidth, refreshed with the network pills (config.json). */
+    private LinearLayout statusBar;
+    private TextView statusNet, statusVpn, statusPing, statusBw;
+    private boolean statusBarOn;
+    private String statusPingHost;
+    private int statusPingInterval;
+    private volatile String lastPing = "—";
+    private final java.util.concurrent.atomic.AtomicBoolean pinging =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+    private long lastPingStart;
+    private final java.util.concurrent.ExecutorService statusExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    /** Periodic refresh: only while Home is in front and the row is on, so another app never pays for it. */
+    private final Runnable statusTick = new Runnable() {
+        @Override public void run() {
+            if (!resumed || !statusBarOn) return;
+            updateStatusBar();
+            probePing();
+            handler.postDelayed(statusTick, statusPingInterval * 1000L);
+        }
+    };
     /** vpn_pill: the VPN shown as its own pill (btnVpn) instead of a badge in the network pill. Off with top_menu. */
     private boolean vpnPill;
     private TextView btnVpn;
@@ -643,6 +664,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         vpnApp = cfg.vpnApp;
         vpnPill = cfg.vpnPill && !cfg.topMenu;
         btnVpn = findViewById(R.id.btnVpn);
+        initStatusBar(cfg);
         moduleCards = cfg.moduleCards;
         hiddenApps = new HashSet<>(cfg.hiddenApps);
         libraryExcludedApps = new HashSet<>(cfg.libraryExcludedApps);
@@ -1135,6 +1157,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         restartIdleClock();
+        if (statusBarOn) {
+            updateStatusBar();
+            probePing();
+            handler.removeCallbacks(statusTick);
+            handler.postDelayed(statusTick, statusPingInterval * 1000L);
+        }
         promptsPaused = false;
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
         switch (tileRefresh.onResume(packagesChangedSinceRebuild())) {
@@ -1352,6 +1380,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroArt.animate().cancel();
         handler.removeCallbacks(minuteTick);
         handler.removeCallbacks(openWhenOnline);
+        handler.removeCallbacks(statusTick);
         stopSticks();   // a stick held while Home went away must not keep a tick alive
         startPending = null;   // leaving Home before the network came back: the boot's app stays closed
         stopStats();
@@ -1414,6 +1443,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        statusExecutor.shutdownNow();
         RemoteKeys.release(this);
         cancelHoldOk();
         if (gameDay != null) gameDay.shutdown();
@@ -3282,6 +3312,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 btnWifi.setCompoundDrawableTintList(tint);
             }
         }
+        updateStatusBar();
+        probePing();
     }
 
     /** config.xml icon_only_buttons. */
@@ -4355,5 +4387,130 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             default:
                 return getString(R.string.card_state_new);
         }
+    }
+
+    // ------------------------------------------------------------------ top status bar
+
+    /** Wires the optional top row. Gone and free of cost until status_bar is turned on. */
+    private void initStatusBar(Config cfg) {
+        statusBar = findViewById(R.id.statusBar);
+        statusNet = findViewById(R.id.statusNet);
+        statusVpn = findViewById(R.id.statusVpn);
+        statusPing = findViewById(R.id.statusPing);
+        statusBw = findViewById(R.id.statusBw);
+        statusBarOn = cfg.statusBar;
+        statusPingHost = cfg.statusPingHost;
+        statusPingInterval = cfg.statusPingInterval;
+        statusBar.setVisibility(statusBarOn ? View.VISIBLE : View.GONE);
+    }
+
+    /** Network, VPN label and Wi-Fi link bandwidth, all without leaving the main thread. */
+    private void updateStatusBar() {
+        if (!statusBarOn || statusBar == null) return;
+        String net = "";
+        String vpnState = "";
+        String bw = "";
+        boolean vpnUp = false, online = false;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            WifiInfo wi = wm != null ? wm.getConnectionInfo() : null;
+            // The SSID comes from WifiManager, not from the network capabilities: with a VPN up the
+            // underlying Wi-Fi can drop out of getAllNetworks() while it is still connected.
+            if (wi != null) {
+                String ssid = wi.getSSID();
+                if (ssid != null) {
+                    ssid = ssid.replace("\"", "").trim();
+                    if (!ssid.isEmpty() && !ssid.contains("unknown") && !ssid.equals("0x")) net = ssid;
+                }
+            }
+            for (Network n : cm != null ? cm.getAllNetworks() : new Network[0]) {
+                NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+                if (caps == null) continue;
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    vpnUp = true;
+                    // An always-on VPN can be the only network with INTERNET: count it as online too.
+                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                            || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) online = true;
+                    if (vpnState.isEmpty()) vpnState = vpnOwnerLabel(caps);
+                    continue;
+                }
+                if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue;
+                online = true;
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    int down = caps.getLinkDownstreamBandwidthKbps();
+                    int up = caps.getLinkUpstreamBandwidthKbps();
+                    // Link rate, not a throughput test: enough to tell a 866 Mbps Wi-Fi from a tether,
+                    // without burning data or a second network connection on every refresh.
+                    if (down > 0 || up > 0) bw = "\u2193" + down / 1000 + " \u2191" + up / 1000 + " Mb/s";
+                } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                    net = getString(R.string.ethernet);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if (!online) {
+            net = getString(R.string.offline);
+            bw = "";
+        } else if (net.isEmpty()) {
+            // Android hides the SSID without location permission; "Wi-Fi" still says what kind of link it is.
+            net = getString(R.string.wifi);
+        }
+        if (!vpnUp) vpnState = vpnApp.isEmpty() ? "" : getString(R.string.vpn_off);
+        setStatusText(statusNet, net);
+        setStatusText(statusVpn, vpnState);
+        setStatusText(statusPing, statusPingHost.isEmpty() ? "PING —" : "PING " + lastPing);
+        setStatusText(statusBw, bw);
+    }
+
+    /** The VPN app's own label when the network exposes an app uid, else the configured vpn_app, else "VPN". */
+    private String vpnOwnerLabel(NetworkCapabilities caps) {
+        int uid = caps.getOwnerUid();
+        if (uid > 10000) {
+            String[] packages = getPackageManager().getPackagesForUid(uid);
+            if (packages != null && packages.length > 0) {
+                String label = appLabel(packages[0]);
+                if (!label.isEmpty()) return label;
+            }
+        }
+        String label = vpnApp.isEmpty() ? "" : appLabel(vpnApp);
+        return label.isEmpty() ? getString(R.string.vpn) : label;
+    }
+
+    private String appLabel(String pkg) {
+        try {
+            ApplicationInfo ai = getPackageManager().getApplicationInfo(pkg, 0);
+            return getPackageManager().getApplicationLabel(ai).toString();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private void setStatusText(TextView view, String text) {
+        if (view != null && !text.equals(view.getText().toString())) view.setText(text);
+    }
+
+    /** TCP connect to status_ping_host:443, off the main thread and at most once per refresh interval. */
+    private void probePing() {
+        if (!statusBarOn || statusPingHost.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastPingStart < 2000 || !pinging.compareAndSet(false, true)) return;
+        lastPingStart = now;
+        String host = statusPingHost;
+        statusExecutor.execute(() -> {
+            String result = "—";
+            long start = System.currentTimeMillis();
+            try (java.net.Socket socket = new java.net.Socket()) {
+                socket.connect(new java.net.InetSocketAddress(host, 443), 1500);
+                result = Math.max(0, System.currentTimeMillis() - start) + "ms";
+            } catch (Exception ignored) {
+            }
+            String value = result;
+            handler.post(() -> {
+                lastPing = value;
+                if (statusBarOn) setStatusText(statusPing, "PING " + value);
+            });
+            pinging.set(false);
+        });
     }
 }
