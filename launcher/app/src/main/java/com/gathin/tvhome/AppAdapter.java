@@ -66,7 +66,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     static final class Entry {
-        static final int APP = 0, HOME_SETTINGS = 1, CARD = 2, EMPTY = 3, ROW = 4;
+        static final int APP = 0, HOME_SETTINGS = 1, CARD = 2, EMPTY = 3, ROW = 4, ACTION = 5;
+        /** A row entry that runs a launcher action instead of opening an app. */
+        static final String BEST_SERVER = "@best_server";
 
         final int kind;
         final String label;
@@ -367,6 +369,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 // "Remove from Home" on a row tile (the tile menu): library_home_removed.txt wins over the
                 // configured row, so the tile disappears until it is added back from the App library.
                 if (removed.contains(pkg)) continue;
+                if (Entry.BEST_SERVER.equals(pkg)) {
+                    tiles.add(new Entry(Entry.ACTION, ctx.getString(R.string.best_server),
+                            new ComponentName(ctx, "best_server"), null,
+                            ctx.getDrawable(R.drawable.ic_swap_vert), null, 0));
+                    continue;
+                }
                 Entry e = byPkg.remove(pkg);
                 if (e != null) tiles.add(e);
             }
@@ -590,6 +598,11 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** Opens the tile's activity by explicit component, with no extras: a card can name nothing else. */
     @SuppressWarnings("deprecation")
     private void launch(Entry e) {
+        if (e.kind == Entry.ACTION) {
+            if (ctx instanceof android.app.Activity) ServerPicker.start((android.app.Activity) ctx);
+            else ServerPicker.start(ctx);
+            return;
+        }
         if (e.kind == Entry.HOME_SETTINGS) {
             ctx.startActivity(new Intent(ctx, HomeSettingsActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

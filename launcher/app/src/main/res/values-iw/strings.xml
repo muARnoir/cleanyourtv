@@ -65,6 +65,7 @@
     <string name="input_key_service_description">פותח את בורר הכניסות בלחיצה על כפתור הכניסות בשלט.</string>
     <string name="home_key_name">כפתור הבית</string>
     <string name="home_key_description">גורם לכפתור הבית בשלט לפתוח את מסך הבית הזה.</string>
+    <string name="best_server">השרת הטוב ביותר</string>
     <string name="vpn_server_observer_description">קורא את שם השרת המחובר של Incy עבור שורת המצב של המסך הביתי.</string>
     <string name="card_prompt_title">כרטיס חדש מאת %1$s</string>
     <string name="card_prompt_body">האפליקציה %1$s יכולה להציג כרטיס במסך הבית. אם הכרטיס יישאר מוסתר, אריח האפליקציה הרגיל יישאר ללא שינוי.</string>
