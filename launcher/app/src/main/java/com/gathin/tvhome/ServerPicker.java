@@ -30,7 +30,11 @@ import java.util.List;
  */
 final class ServerPicker {
     private static final String INCY = "llc.itdev.incy";
-    private static final String[] COUNTRIES = {"Финляндия", "Швеция", "Нидерланды", "Германия"};
+    static final String KEY_FINLAND = "pick_finland";
+    static final String KEY_SWEDEN = "pick_sweden";
+    static final String KEY_PROFILE = "pick_profile";
+    static final String PROFILE_CONSOLE = "console", PROFILE_STREAM = "stream", PROFILE_GAME = "game";
+    private static final String[] ALL_COUNTRIES = {"Финляндия", "Швеция"};
     private static final String SPEED_URL = "https://speed.cloudflare.com/__down?bytes=10000000";
     private static final int BYTES = 10_000_000;
     private static final double MIN_MBPS = 10.0;
@@ -43,6 +47,22 @@ final class ServerPicker {
     static void start(Context context) {
         say(context, "Подбор сервера: старт");
         new Thread(() -> pick(context.getApplicationContext())).start();
+    }
+
+    /** Countries checked in the picker screen; Finland+Sweden until the UI grows. */
+    private static String[] selectedCountries(Context ctx) {
+        android.content.SharedPreferences prefs = ctx.getSharedPreferences(
+                VpnServerObserver.PREFS, Context.MODE_PRIVATE);
+        List<String> chosen = new ArrayList<>();
+        if (prefs.getBoolean(KEY_FINLAND, true)) chosen.add("Финляндия");
+        if (prefs.getBoolean(KEY_SWEDEN, true)) chosen.add("Швеция");
+        if (chosen.isEmpty()) chosen.add("Финляндия");
+        return chosen.toArray(new String[0]);
+    }
+
+    private static String profile(Context ctx) {
+        return ctx.getSharedPreferences(VpnServerObserver.PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_PROFILE, PROFILE_GAME);
     }
 
     private static void pick(Context ctx) {
@@ -80,7 +100,7 @@ final class ServerPicker {
             sleep(1000);
             List<String[]> rows = new ArrayList<>();
             for (int page = 0; page < 12; page++) {
-                for (String[] row : helper.serverRows(COUNTRIES)) {
+                for (String[] row : helper.serverRows(selectedCountries(ctx))) {
                     boolean seen = false;
                     for (String[] old : rows) if (old[0].equals(row[0])) seen = true;
                     if (!seen) rows.add(row);
@@ -95,8 +115,10 @@ final class ServerPicker {
             }
 
             List<String[]> results = new ArrayList<>();
-            for (String[] row : rows) {
+            for (int index = 0; index < rows.size(); index++) {
+                String[] row = rows.get(index);
                 String name = row[0];
+                say(ctx, "Проверка " + (index + 1) + "/" + rows.size() + ": " + name);
                 int ping = Integer.parseInt(row[1].replace("ms", "").replace(" ", "").trim());
                 boolean clicked = helper.tapRow(name);
                 progress(ctx, "try " + name + " click=" + clicked);
@@ -116,22 +138,31 @@ final class ServerPicker {
                 return;
             }
 
+            String mode = profile(ctx);
+            final boolean stream = PROFILE_STREAM.equals(mode);
+            final boolean console = PROFILE_CONSOLE.equals(mode);
+            final double bwFloor = console ? 2.0 : MIN_MBPS;
+            final int pingCeil = stream ? 250 : (console ? 1000 : 150);
             List<String[]> good = new ArrayList<>();
-            for (String[] r : results) if (Double.parseDouble(r[2]) >= MIN_MBPS) good.add(r);
+            for (String[] r : results) {
+                int ping = Integer.parseInt(r[1].replace("ms", "").trim());
+                if (Double.parseDouble(r[2]) >= bwFloor && ping <= pingCeil) good.add(r);
+            }
             final List<String[]> pool = good.isEmpty() ? results : good;
             Collections.sort(pool, new Comparator<String[]>() {
                 @Override public int compare(String[] a, String[] b) {
-                    if (!good.isEmpty()) return Integer.compare(
+                    if (stream) return Double.compare(Double.parseDouble(b[2]), Double.parseDouble(a[2]));
+                    return Integer.compare(
                             Integer.parseInt(a[1].replace("ms", "").trim()),
                             Integer.parseInt(b[1].replace("ms", "").trim()));
-                    return Double.compare(Double.parseDouble(b[2]), Double.parseDouble(a[2]));
                 }
             });
             String[] winner = pool.get(0);
             helper.tapRow(winner[0]);
             waitForVpn(ctx);
             writeResult(ctx, results, winner, !good.isEmpty());
-            say(ctx, "Сервер: " + winner[0] + " · " + winner[1] + "ms · " + winner[2] + " Mb/s");
+            say(ctx, "Готово: " + winner[0] + " · " + winner[1] + "ms · " + winner[2]
+                    + " Mb/s — можно переключаться");
 
             Intent home = new Intent(Intent.ACTION_MAIN);
             home.addCategory(Intent.CATEGORY_HOME);
@@ -200,7 +231,8 @@ final class ServerPicker {
             if (dir == null) return;
             try (FileWriter w = new FileWriter(new File(dir, "best-server.txt"), true)) {
                 w.write("winner=" + winner[0] + " ping=" + winner[1] + "ms bw=" + winner[2]
-                        + " floor=" + (passed ? "passed" : "no candidate above " + MIN_MBPS) + "\n");
+                        + " profile=" + profile(ctx)
+                        + " floor=" + (passed ? "passed" : "no candidate met the thresholds") + "\n");
                 for (String[] r : results) w.write(r[0] + " | " + r[1] + "ms | " + r[2] + " Mb/s\n");
             }
         } catch (Exception ignored) {

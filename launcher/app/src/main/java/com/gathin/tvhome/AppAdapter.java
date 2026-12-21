@@ -599,8 +599,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     @SuppressWarnings("deprecation")
     private void launch(Entry e) {
         if (e.kind == Entry.ACTION) {
-            if (ctx instanceof android.app.Activity) ServerPicker.start((android.app.Activity) ctx);
-            else ServerPicker.start(ctx);
+            ctx.startActivity(new Intent(ctx, ServerPickerActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
         if (e.kind == Entry.HOME_SETTINGS) {

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="72dp"
+        android:paddingEnd="72dp"
+        android:paddingTop="40dp"
+        android:paddingBottom="40dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/pick_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="32sp"
+            android:fontFamily="@string/font_light"
+            android:paddingBottom="20dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/pick_countries"
+            android:textColor="#8CFFFFFF"
+            android:textSize="15sp"
+            android:fontFamily="@string/font_medium"
+            android:letterSpacing="0.16"
+            android:textAllCaps="true" />
+
+        <CheckBox
+            android:id="@+id/pickFinland"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/country_finland"
+            android:textColor="#E6FFFFFF"
+            android:textSize="20sp"
+            android:minHeight="56dp"
+            android:nextFocusDown="@+id/pickSweden" />
+
+        <CheckBox
+            android:id="@+id/pickSweden"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/country_sweden"
+            android:textColor="#E6FFFFFF"
+            android:textSize="20sp"
+            android:minHeight="56dp"
+            android:nextFocusDown="@+id/pickConsole" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/pick_profile"
+            android:textColor="#8CFFFFFF"
+            android:textSize="15sp"
+            android:fontFamily="@string/font_medium"
+            android:letterSpacing="0.16"
+            android:textAllCaps="true"
+            android:paddingTop="18dp" />
+
+        <RadioGroup
+            android:id="@+id/pickProfiles"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/pickConsole"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/pick_profile_console"
+                android:textColor="#E6FFFFFF"
+                android:textSize="20sp"
+                android:minHeight="56dp" />
+
+            <RadioButton
+                android:id="@+id/pickStream"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/pick_profile_stream"
+                android:textColor="#E6FFFFFF"
+                android:textSize="20sp"
+                android:minHeight="56dp" />
+
+            <RadioButton
+                android:id="@+id/pickGame"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/pick_profile_game"
+                android:textColor="#E6FFFFFF"
+                android:textSize="20sp"
+                android:minHeight="56dp"
+                android:checked="true" />
+        </RadioGroup>
+
+        <TextView
+            android:id="@+id/pickHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/pick_hint_game"
+            android:textColor="#B3FFFFFF"
+            android:textSize="16sp"
+            android:paddingTop="14dp"
+            android:paddingBottom="18dp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/pickStart"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="60dp"
+                android:text="@string/pick_start"
+                android:textSize="18sp" />
+
+            <Button
+                android:id="@+id/pickCancel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="60dp"
+                android:layout_marginStart="24dp"
+                android:text="@string/pick_cancel"
+                android:textSize="18sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
