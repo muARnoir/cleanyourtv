@@ -167,8 +167,13 @@ final class ServerPicker {
                 home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 ctx.startActivity(home);
             } else {
-                // Incy stays in front: the owner can see what happened and pick a server by hand.
-                say(ctx, "Не удалось подключить " + winner[0] + " — Incy осталась открытой");
+                // Incy stays in front, scrolled to the winner so one tap is enough.
+                String actual = currentServer(ctx);
+                boolean rowShown = helper.focusRow(winner[0]);
+                progress(ctx, "winner_row_visible=" + rowShown);
+                say(ctx, (rowShown ? "Победитель " : "Найдите ")
+                        + winner[0] + " — нажмите эту строку"
+                        + (actual.isEmpty() ? "" : " (сейчас " + actual + ")"));
             }
         } catch (Exception exc) {
             say(ctx, "Подбор: " + exc.getClass().getSimpleName());

@@ -154,15 +154,60 @@ public class VpnServerObserver extends AccessibilityService {
         }
     }
 
-    /** Clicks the row whose name starts with the wanted text, via its clickable ancestor. */
+    /** Clicks the smallest clickable node containing the row's text — no gesture coordinates. */
     public boolean clickRow(String wanted) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return false;
         try {
-            return clickMatching(root, wanted, true);
+            Rect label = findBounds(root, wanted, true, false);
+            if (label == null) return false;
+            AccessibilityNodeInfo best = null;
+            long bestArea = Long.MAX_VALUE;
+            best = clickableHolder(root, label, best, new long[]{bestArea});
+            return best != null && best.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         } finally {
             root.recycle();
         }
+    }
+
+    private Rect findBounds(AccessibilityNodeInfo node, String wanted, boolean startsWith, boolean descOnly) {
+        if (node == null) return null;
+        CharSequence t = node.getText();
+        CharSequence d = node.getContentDescription();
+        String value = descOnly ? (d != null ? d.toString() : "")
+                : (t != null ? t.toString() : (d != null ? d.toString() : ""));
+        if (startsWith ? value.startsWith(wanted) : value.equals(wanted)) {
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            if (!r.isEmpty()) return r;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            Rect found = findBounds(child, wanted, startsWith, descOnly);
+            if (child != null) child.recycle();
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo clickableHolder(AccessibilityNodeInfo node, Rect label,
+                                                  AccessibilityNodeInfo best, long[] area) {
+        if (node == null) return best;
+        if (node.isClickable()) {
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            long candidate = (long) r.width() * r.height();
+            if (!r.isEmpty() && r.contains(label) && candidate < area[0]) {
+                area[0] = candidate;
+                best = node;
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            best = clickableHolder(child, label, best, area);
+            // Children are left to the framework here: one of them may be the click target.
+        }
+        return best;
     }
 
     private boolean clickMatching(AccessibilityNodeInfo node, String wanted, boolean startsWith) {
@@ -348,6 +393,30 @@ public class VpnServerObserver extends AccessibilityService {
             boolean done = scrollIn(child);
             if (child != null) child.recycle();
             if (done) return true;
+        }
+        return false;
+    }
+
+    /** True when the row's label is in the current accessibility tree. */
+    public boolean hasRow(String name) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return false;
+        int[] point = findPoint(root, name, true, false);
+        root.recycle();
+        return point != null;
+    }
+
+    /** Scrolls until the winner is on screen, then stops there — no click. */
+    public boolean focusRow(String name) {
+        for (int i = 0; i < 20; i++) {
+            if (hasRow(name)) return true;
+            swipeList();
+            SystemClock.sleep(300);
+        }
+        for (int i = 0; i < 20; i++) {
+            swipe(900, 300, 900, 900);
+            SystemClock.sleep(300);
+            if (hasRow(name)) return true;
         }
         return false;
     }
