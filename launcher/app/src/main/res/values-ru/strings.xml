@@ -109,6 +109,11 @@
     <string name="delete_theme_confirm">Удалить файлы темы с приставки? Остальные настройки лаунчера сохранятся.</string>
     <string name="delete_theme_done">Тема удалена с приставки</string>
     <string name="delete_theme_nothing">На приставке нет файлов темы</string>
+    <string name="theme_picker">Выбрать сохранённую тему</string>
+    <string name="theme_picker_empty">На приставке нет сохранённых тем</string>
+    <string name="theme_picker_confirm">Установить тему %1$s?</string>
+    <string name="theme_picker_applied">Тема установлена</string>
+    <string name="theme_picker_failed">Не удалось установить тему</string>
     <string name="tv_settings">Системные настройки ТВ</string>
     <string name="quick_picture">Экран</string>
     <string name="quick_network">Сеть</string>

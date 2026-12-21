@@ -73,6 +73,11 @@
     <string name="delete_theme_confirm">Delete the theme files from this TV? Your other launcher settings stay.</string>
     <string name="delete_theme_done">Theme removed from this TV</string>
     <string name="delete_theme_nothing">No theme files on this TV</string>
+    <string name="theme_picker">Choose a saved theme</string>
+    <string name="theme_picker_empty">No themes saved on this TV</string>
+    <string name="theme_picker_confirm">Apply theme %1$s?</string>
+    <string name="theme_picker_applied">Theme applied</string>
+    <string name="theme_picker_failed">Theme could not be applied</string>
     <string name="tv_settings">TV system settings</string>
     <string name="quick_picture">Display</string>
     <string name="quick_network">Network</string>

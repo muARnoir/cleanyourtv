@@ -65,6 +65,12 @@ The launcher's own page has these rows, top to bottom:
   time Home comes up after the TV starts. Once per boot, so Home and Back still reach the launcher.
 - **Follow theme (reset on-TV choices)**, which clears every choice above. Pushing or resetting a theme
   clears them too.
+- **Choose a saved theme** lists the folders under the launcher's own `files/themes/`. After a second
+  confirmation it copies that theme's config and pictures into `files/`, clears the on-TV choices and
+  rebuilds Home. No adb or host script is involved, and the saved themes stay where they are.
+- **Delete theme from this TV** asks once, then removes only the files a theme owns from `files/`
+  (`config.json`, `wallpaper.jpg`, `theme_revision` and the `wallpapers/` collection). Files a person put
+  there themselves are left alone.
 - **Choose default home** opens Android's home picker, and **TV system settings** the TV's own settings
   page.
 

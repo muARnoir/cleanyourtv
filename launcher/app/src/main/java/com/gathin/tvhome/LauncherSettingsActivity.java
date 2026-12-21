@@ -38,6 +38,7 @@ public final class LauncherSettingsActivity extends Activity {
     private TextView animationsChoice;
     private TextView advancedChoice;
     private TextView followThemeChoice;
+    private TextView themeChoice;
     private TextView deleteThemeChoice;
     private TextView openOnStartChoice;
     private int columns;
@@ -158,6 +159,8 @@ public final class LauncherSettingsActivity extends Activity {
             if (!hasOnTvChoices()) return;
             clearOnTvChoices();
         });
+        themeChoice = findViewById(R.id.themeChoice);
+        themeChoice.setOnClickListener(v -> showThemePicker());
         deleteThemeChoice = findViewById(R.id.deleteThemeChoice);
         deleteThemeChoice.setOnClickListener(v -> confirmDeleteTheme());
         findViewById(R.id.defaultHomeChoice).setOnClickListener(v ->
@@ -282,6 +285,36 @@ public final class LauncherSettingsActivity extends Activity {
         advancedEffects = current.animations && current.advancedEffects;
         changed();
         refresh();
+    }
+
+    /** The saved themes live on this TV, so switching one needs neither adb nor a host script. */
+    private void showThemePicker() {
+        List<String> names = ThemePicker.names(Config.dir(this));
+        if (names.isEmpty()) {
+            Toast.makeText(this, R.string.theme_picker_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.theme_picker)
+                .setItems(names.toArray(new String[0]), (dialog, which) -> confirmTheme(names.get(which)))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void confirmTheme(String name) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.theme_picker)
+                .setMessage(getString(R.string.theme_picker_confirm, name))
+                .setPositiveButton(android.R.string.yes, (dialog, which) -> {
+                    if (ThemePicker.apply(Config.dir(this), name)) {
+                        clearOnTvChoices();
+                        Toast.makeText(this, R.string.theme_picker_applied, Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, R.string.theme_picker_failed, Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     /** A file delete needs a deliberate second press: there is no undo for a theme that was pushed here. */
