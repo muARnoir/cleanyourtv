@@ -1,5 +1,6 @@
 package com.gathin.tvhome;
 
+import java.io.File;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -34,5 +35,27 @@ final class ThemeFiles {
 
     static boolean collectionImage(String name) {
         return name != null && !name.startsWith(".") && IMAGE.matcher(name).matches();
+    }
+
+    /**
+     * Delete only the files a theme pushes, returning how many were removed. Unknown files stay, so a
+     * person's own pictures under the theme directory are not swept away with it. Used by the launcher's
+     * "delete theme" settings row; the same allow-list the adb content provider uses applies here.
+     */
+    static int deleteTheme(File dir) {
+        if (dir == null || !dir.isDirectory()) return 0;
+        int deleted = 0;
+        for (String name : new String[]{Config.FILE_NAME, Config.WALLPAPER_NAME, "theme_revision"}) {
+            File file = new File(dir, name);
+            if (file.isFile() && file.delete()) deleted++;
+        }
+        File collection = new File(dir, WALLPAPERS);
+        File[] files = collection.listFiles((parent, name) ->
+                collectionImage(name) || WallpaperCaptions.FILE_NAME.equals(name));
+        if (files != null) {
+            for (File file : files) if (file.isFile() && file.delete()) deleted++;
+        }
+        if (collection.isDirectory()) collection.delete();   // succeeds only when empty
+        return deleted;
     }
 }

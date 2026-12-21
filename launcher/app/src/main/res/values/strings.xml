@@ -19,6 +19,8 @@
     <string name="festival_dussehra_greeting">Happy Dussehra</string>
     <string name="festival_diwali_greeting">Happy Diwali</string>
     <string name="festival_halloween_greeting">Happy Halloween</string>
+    <string name="festival_christmas_greeting">Merry Christmas</string>
+    <string name="festival_new_year_greeting">Happy New Year</string>
     <string name="ethernet">Ethernet</string>
     <string name="offline">Offline</string>
     <string name="not_available">Not available on this TV</string>
@@ -66,6 +68,11 @@
     <string name="advanced_effects_warning">Adds a lifted tile, icon zoom and smooth colour transitions. May increase memory use; the actual difference depends on your TV.</string>
     <string name="follow_theme">Follow theme (reset on-TV choices)</string>
     <string name="follow_theme_hint">Uses the current theme or built-in layout and motion settings. Pushing or resetting a theme also clears your on-TV choices.</string>
+    <string name="delete_theme">Delete theme from this TV</string>
+    <string name="delete_theme_hint">Removes the theme files pushed here and returns Home to its built-in look.</string>
+    <string name="delete_theme_confirm">Delete the theme files from this TV? Your other launcher settings stay.</string>
+    <string name="delete_theme_done">Theme removed from this TV</string>
+    <string name="delete_theme_nothing">No theme files on this TV</string>
     <string name="tv_settings">TV system settings</string>
     <string name="quick_picture">Display</string>
     <string name="quick_network">Network</string>

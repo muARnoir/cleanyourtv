@@ -1010,11 +1010,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
 
-        // Hide the glass when focus leaves the tiles.
-        getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
-            boolean onTile = newF != null && newF.getId() == R.id.card;
-            if (!onTile) hideGlass();
-        });
+        // Hide the glass when focus leaves the tiles. Named so onDestroy can remove it: recreate() keeps
+        // the window, and a listener left on it held every earlier Home (upstream #3804).
+        getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(glassFocusListener);
 
         packageFilter.addAction(Intent.ACTION_PACKAGE_ADDED);
         packageFilter.addAction(Intent.ACTION_PACKAGE_REMOVED);
@@ -1036,7 +1034,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
 
-        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        ConnectivityManager cm = getApplicationContext().getSystemService(ConnectivityManager.class);
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
         if (tim != null) tim.registerCallback(inputCallback, handler);
         if (cm != null) {
@@ -1470,9 +1468,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    /** Hides the glass when focus leaves the tiles (added in onCreate, removed in onDestroy). */
+    private final ViewTreeObserver.OnGlobalFocusChangeListener glassFocusListener = (oldF, newF) -> {
+        boolean onTile = newF != null && newF.getId() == R.id.card;
+        if (!onTile) hideGlass();
+    };
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        ViewTreeObserver tree = getWindow().getDecorView().getViewTreeObserver();
+        if (tree.isAlive()) tree.removeOnGlobalFocusChangeListener(glassFocusListener);
         statusExecutor.shutdownNow();
         RemoteKeys.release(this);
         cancelHoldOk();
@@ -1481,7 +1487,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         unregisterReceiver(bestServerReceiver);
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
         wallpaperPlayer.close();
-        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        ConnectivityManager cm = getApplicationContext().getSystemService(ConnectivityManager.class);
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
         if (tim != null) tim.unregisterCallback(inputCallback);
         if (cm != null) {
@@ -3256,7 +3262,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int flame = 0;
         boolean steady = false;
         try {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            ConnectivityManager cm = (ConnectivityManager) getApplicationContext()
+                    .getSystemService(Context.CONNECTIVITY_SERVICE);
             boolean wifi = false, ethernet = false;
             // All networks, not just the active one: with a VPN up the active network is the VPN itself.
             for (Network net : cm != null ? cm.getAllNetworks() : new Network[0]) {
@@ -3385,9 +3392,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * Swaps the pill icons for the festival's: a bell for Inputs that swings when focused, a diya for the
      * network whose flame follows the connection, and a marigold for Settings that turns when focused. Halloween
      * has its own: a bat for Inputs that flaps, a jack-o'-lantern whose face glows while online, and a ghost for
-     * Settings that floats up.
+     * Settings that floats up. The winter skins have fairy lights for the network, the bell for Inputs, and a tree
+     * (Christmas) or a star (New Year) for Settings.
      */
     private void applyFestiveSkin(TextView inputs, TextView settings) {
+        if (festival.isWinter()) {
+            bell = new BellDrawable(density);
+            FairyLightsDrawable lights = new FairyLightsDrawable(density, festival.isNewYear());
+            WinterIconDrawable icon = new WinterIconDrawable(density,
+                    festival.isNewYear() ? WinterIconDrawable.STAR : WinterIconDrawable.TREE);
+            bell.setReducedMotion(reducedMotion);
+            lights.setReducedMotion(reducedMotion);
+            icon.setReducedMotion(reducedMotion);
+            lamp = lights;
+            setFestiveIcon(inputs, bell);
+            setFestiveIcon(btnWifi, lights);
+            setFestiveIcon(settings, icon);
+            addFocusAction(inputs, bell::ring);
+            addFocusAction(settings, icon::nudge);
+            return;
+        }
         if (festival.isHalloween()) {
             SpookyIconDrawable bat = new SpookyIconDrawable(getResources(), density, SpookyIconDrawable.BAT);
             SpookyIconDrawable ghost = new SpookyIconDrawable(getResources(), density, SpookyIconDrawable.GHOST);
@@ -3434,6 +3458,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void playPetalShower() {
         if (isFinishing() || isDestroyed()) return;
+        if (festival.isWinter()) {
+            boolean newYear = festival.isNewYear();
+            SnowfallView snow = new SnowfallView(this, newYear);
+            root.addView(snow, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            snow.play(newYear ? 80 : 70, newYear ? 2600 : 4200, () -> root.removeView(snow));
+            return;
+        }
         if (festival.isHalloween()) {
             BatFlightView bats = new BatFlightView(this);
             root.addView(bats, new FrameLayout.LayoutParams(
@@ -4446,7 +4478,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         String bw = "";
         boolean vpnUp = false, online = false;
         try {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            ConnectivityManager cm = (ConnectivityManager) getApplicationContext()
+                    .getSystemService(Context.CONNECTIVITY_SERVICE);
             WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             WifiInfo wi = wm != null ? wm.getConnectionInfo() : null;
             // The SSID comes from WifiManager, not from the network capabilities: with a VPN up the

@@ -38,6 +38,7 @@ public final class LauncherSettingsActivity extends Activity {
     private TextView animationsChoice;
     private TextView advancedChoice;
     private TextView followThemeChoice;
+    private TextView deleteThemeChoice;
     private TextView openOnStartChoice;
     private int columns;
     private int rowsBelowDock;
@@ -155,19 +156,10 @@ public final class LauncherSettingsActivity extends Activity {
         followThemeChoice = findViewById(R.id.followThemeChoice);
         followThemeChoice.setOnClickListener(v -> {
             if (!hasOnTvChoices()) return;
-            choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
-                    .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
-                    .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY).commit();
-            Config current = Config.load(this);
-            columns = current.columns;
-            rowsBelowDock = current.rowsBelowDock;
-            dockOpacity = current.dockOpacity;
-            clockFormat = current.clockFormat;
-            animations = current.animations;
-            advancedEffects = current.animations && current.advancedEffects;
-            changed();
-            refresh();
+            clearOnTvChoices();
         });
+        deleteThemeChoice = findViewById(R.id.deleteThemeChoice);
+        deleteThemeChoice.setOnClickListener(v -> confirmDeleteTheme());
         findViewById(R.id.defaultHomeChoice).setOnClickListener(v ->
                 open(new Intent(this, HomeSettingsActivity.class)));
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
@@ -273,6 +265,43 @@ public final class LauncherSettingsActivity extends Activity {
             if (images.get(i).getName().equals(name)) return i;
         }
         return -1;
+    }
+
+    /** Drop every on-TV override, then let Config.load re-read the theme (or the built-in defaults). */
+    private void clearOnTvChoices() {
+        choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
+                .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
+                .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY)
+                .remove("theme_signature").commit();
+        Config current = Config.load(this);
+        columns = current.columns;
+        rowsBelowDock = current.rowsBelowDock;
+        dockOpacity = current.dockOpacity;
+        clockFormat = current.clockFormat;
+        animations = current.animations;
+        advancedEffects = current.animations && current.advancedEffects;
+        changed();
+        refresh();
+    }
+
+    /** A file delete needs a deliberate second press: there is no undo for a theme that was pushed here. */
+    private void confirmDeleteTheme() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.delete_theme)
+                .setMessage(R.string.delete_theme_confirm)
+                .setPositiveButton(android.R.string.yes, (dialog, which) -> deleteTheme())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void deleteTheme() {
+        int removed = ThemeFiles.deleteTheme(Config.dir(this));
+        if (removed == 0) {
+            Toast.makeText(this, R.string.delete_theme_nothing, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        clearOnTvChoices();
+        Toast.makeText(this, R.string.delete_theme_done, Toast.LENGTH_SHORT).show();
     }
 
     /**

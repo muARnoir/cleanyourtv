@@ -2,6 +2,10 @@ package com.gathin.tvhome;
 
 import org.junit.Test;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 
@@ -48,5 +52,55 @@ public class ThemeFilesTest {
         assertTrue(ThemeFiles.isCollection(Collections.singletonList("wallpapers")));
         assertFalse(ThemeFiles.isCollection(Arrays.asList("wallpapers", "dusk.jpg")));
         assertFalse(ThemeFiles.isCollection(Collections.singletonList("config.json")));
+    }
+
+    @Test public void deletingAThemeRemovesOnlyThemeFiles() throws IOException {
+        File dir = Files.createTempDirectory("theme-delete").toFile();
+        try {
+            touch(new File(dir, "config.json"));
+            touch(new File(dir, "wallpaper.jpg"));
+            touch(new File(dir, "theme_revision"));
+            touch(new File(dir, "my-photo.jpg"));
+            File collection = new File(dir, "wallpapers");
+            assertTrue(collection.mkdirs());
+            touch(new File(collection, "a.jpg"));
+            touch(new File(collection, "captions.txt"));
+            touch(new File(collection, "notes.txt"));   // not a theme file: stays
+
+            assertEquals(5, ThemeFiles.deleteTheme(dir));
+            assertFalse(new File(dir, "config.json").exists());
+            assertFalse(new File(dir, "wallpaper.jpg").exists());
+            assertFalse(new File(dir, "theme_revision").exists());
+            assertFalse(new File(collection, "a.jpg").exists());
+            assertFalse(new File(collection, "captions.txt").exists());
+            assertTrue(new File(collection, "notes.txt").exists());
+            assertTrue(collection.isDirectory());       // not empty, so not removed
+            assertTrue(new File(dir, "my-photo.jpg").exists());
+            assertEquals(0, ThemeFiles.deleteTheme(new File(dir, "missing")));
+        } finally {
+            remove(dir);
+        }
+    }
+
+    @Test public void deletingAnEmptyThemeRemovesTheCollectionFolderToo() throws IOException {
+        File dir = Files.createTempDirectory("theme-empty").toFile();
+        try {
+            File collection = new File(dir, "wallpapers");
+            assertTrue(collection.mkdirs());
+            assertEquals(0, ThemeFiles.deleteTheme(dir));
+            assertFalse(collection.exists());
+        } finally {
+            remove(dir);
+        }
+    }
+
+    private static void touch(File file) throws IOException {
+        Files.write(file.toPath(), "x".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void remove(File file) {
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) remove(child);
+        file.delete();
     }
 }

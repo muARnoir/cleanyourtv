@@ -18,6 +18,8 @@
     <string name="festival_dussehra_greeting">С праздником Дашахра!</string>
     <string name="festival_diwali_greeting">С праздником Дивали!</string>
     <string name="festival_halloween_greeting">Счастливого Хэллоуина!</string>
+    <string name="festival_christmas_greeting">С Рождеством!</string>
+    <string name="festival_new_year_greeting">С Новым годом!</string>
     <string name="ethernet">Ethernet</string>
     <string name="offline">Нет сети</string>
     <string name="not_available">Недоступно на этом телевизоре</string>
@@ -102,6 +104,11 @@
     <string name="advanced_effects_warning">Приподнимает плитки, увеличивает значки и сглаживает переходы цвета. Может увеличить расход памяти; результат зависит от телевизора.</string>
     <string name="follow_theme">Следовать теме (сбросить выбор)</string>
     <string name="follow_theme_hint">Использовать параметры расположения и анимации текущей темы или встроенные. Установка или сброс темы также удаляет выбор на телевизоре.</string>
+    <string name="delete_theme">Удалить тему с приставки</string>
+    <string name="delete_theme_hint">Удаляет файлы темы с приставки и возвращает главный экран к встроенному виду.</string>
+    <string name="delete_theme_confirm">Удалить файлы темы с приставки? Остальные настройки лаунчера сохранятся.</string>
+    <string name="delete_theme_done">Тема удалена с приставки</string>
+    <string name="delete_theme_nothing">На приставке нет файлов темы</string>
     <string name="tv_settings">Системные настройки ТВ</string>
     <string name="quick_picture">Экран</string>
     <string name="quick_network">Сеть</string>
