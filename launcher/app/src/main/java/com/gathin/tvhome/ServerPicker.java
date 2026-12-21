@@ -158,19 +158,57 @@ final class ServerPicker {
                 }
             });
             String[] winner = pool.get(0);
-            helper.tapRow(winner[0]);
-            waitForVpn(ctx);
-            writeResult(ctx, results, winner, !good.isEmpty());
-            say(ctx, "Готово: " + winner[0] + " · " + winner[1] + "ms · " + winner[2]
-                    + " Mb/s — можно переключаться");
-
-            Intent home = new Intent(Intent.ACTION_MAIN);
-            home.addCategory(Intent.CATEGORY_HOME);
-            home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(home);
+            boolean connected = connectWinner(ctx, helper, winner[0]);
+            writeResult(ctx, results, winner, !good.isEmpty(), connected);
+            if (connected) {
+                say(ctx, "Подключено: " + winner[0] + " · " + winner[1] + "ms · " + winner[2] + " Mb/s");
+                Intent home = new Intent(Intent.ACTION_MAIN);
+                home.addCategory(Intent.CATEGORY_HOME);
+                home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(home);
+            } else {
+                // Incy stays in front: the owner can see what happened and pick a server by hand.
+                say(ctx, "Не удалось подключить " + winner[0] + " — Incy осталась открытой");
+            }
         } catch (Exception exc) {
             say(ctx, "Подбор: " + exc.getClass().getSimpleName());
         }
+    }
+
+    /** Clicks the winner and waits until Incy's own screen confirms that server is connected. */
+    private static boolean connectWinner(Context ctx, VpnServerObserver helper, String name) {
+        String before = currentServer(ctx);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            say(ctx, "Подключаю: " + name);
+            boolean tapped = helper.tapRow(name);
+            progress(ctx, "connect " + attempt + " tap=" + tapped);
+            if (!tapped) continue;
+            if (!waitForVpn(ctx)) continue;
+            sleep(3000);
+            String current = currentServer(ctx);
+            progress(ctx, "connected=" + current + " want=" + name);
+            if (current.isEmpty() || sameCountry(current, name)) return true;
+            if (current.equals(before)) helper.swipeList();
+            before = current;
+        }
+        return false;
+    }
+
+    private static String currentServer(Context ctx) {
+        return ctx.getSharedPreferences(VpnServerObserver.PREFS, Context.MODE_PRIVATE)
+                .getString(VpnServerObserver.KEY_SERVER, "").replace("\u3164", "").trim();
+    }
+
+    private static boolean sameCountry(String a, String b) {
+        String x = country(a), y = country(b);
+        return !x.isEmpty() && (x.equals(y) || x.contains(y) || y.contains(x));
+    }
+
+    private static String country(String value) {
+        String text = value.replace("\u3164", "").trim();
+        int cut = text.indexOf(' ');
+        if (cut < 0) cut = text.indexOf('·');
+        return cut > 0 ? text.substring(0, cut).trim() : text;
     }
 
     private static boolean waitForVpn(Context ctx) {
@@ -225,14 +263,16 @@ final class ServerPicker {
         }
     }
 
-    private static void writeResult(Context ctx, List<String[]> results, String[] winner, boolean passed) {
+    private static void writeResult(Context ctx, List<String[]> results, String[] winner,
+                                    boolean passed, boolean connected) {
         try {
             File dir = ctx.getExternalFilesDir(null);
             if (dir == null) return;
             try (FileWriter w = new FileWriter(new File(dir, "best-server.txt"), true)) {
                 w.write("winner=" + winner[0] + " ping=" + winner[1] + "ms bw=" + winner[2]
                         + " profile=" + profile(ctx)
-                        + " floor=" + (passed ? "passed" : "no candidate met the thresholds") + "\n");
+                        + " floor=" + (passed ? "passed" : "no candidate met the thresholds")
+                        + " connected=" + connected + "\n");
                 for (String[] r : results) w.write(r[0] + " | " + r[1] + "ms | " + r[2] + " Mb/s\n");
             }
         } catch (Exception ignored) {

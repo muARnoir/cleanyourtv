@@ -19,8 +19,8 @@ android {
         // every behavioural change (1301 -> 1302 was the overlay, 1303 the Russian weather line, 1401 the G Cloud
         // fork's rows/pad/sticks, 1402 the agent bridge, 1403 library add-to-home under rows, 1404 remove-from-home under rows, 1405 on-device APK install, 1406 network status bar, 1407 live traffic next to the link rate, 1408 Incy server name from its screen),
         // so `dumpsys package` answers "did the install take?" without guessing from the date.
-        versionCode 1431
-        versionName '3.5-gcloud.31'
+        versionCode 1435
+        versionName '3.5-gcloud.35'
     }
 
     buildTypes {
