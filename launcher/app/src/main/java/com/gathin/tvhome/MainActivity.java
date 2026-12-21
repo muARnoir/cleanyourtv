@@ -422,6 +422,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private RecyclerView.OnScrollListener pendingFocusScroll;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    /** Adb/Termux trigger for the pad action, so the picker can be run without the hardware button. */
+    private final BroadcastReceiver bestServerReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { ServerPicker.start(context); }
+    };
+
     /** Refreshes the network pill when the connection changes: at boot Wi-Fi often connects after Home is shown. */
     private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
         @Override
@@ -518,6 +523,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(bestServerReceiver, new IntentFilter("com.gathin.tvhome.BEST_SERVER"),
+                    Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(bestServerReceiver, new IntentFilter("com.gathin.tvhome.BEST_SERVER"));
+        }
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
         Config cfg = Config.load(this);
@@ -1467,6 +1478,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         cancelHoldOk();
         if (gameDay != null) gameDay.shutdown();
         unregisterReceiver(packageReceiver);
+        unregisterReceiver(bestServerReceiver);
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
         wallpaperPlayer.close();
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
@@ -1717,6 +1729,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (PadKeys.APPS.equals(action)) { onLibraryRequested(); return true; }
         if (PadKeys.ROW_PREV.equals(action)) { moveToRow(-1); return true; }
         if (PadKeys.ROW_NEXT.equals(action)) { moveToRow(1); return true; }
+        if (PadKeys.BEST_SERVER.equals(action)) { ServerPicker.start(this); return true; }
         if (PadKeys.isAgentAction(action)) { sendAgentAction(PadKeys.agentArgument(action)); return true; }
         return true;   // a bound action the launcher does not implement yet still consumes the key
     }

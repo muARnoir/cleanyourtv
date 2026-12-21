@@ -37,10 +37,13 @@ final class PadKeys {
     static final String AGENT_STATUS = "agent_status";
     /** Install the newest APK in shared Download via Termux's on-device adb client. */
     static final String AGENT_INSTALL = "agent_install";
+    /** Launcher-side: measure candidate servers in Incy and connect to the best one. */
+    static final String BEST_SERVER = "best_server";
 
     static final String[] ACTIONS = {
             TILE_MENU, ROW_PREV, ROW_NEXT, BACK, KEYBOARD, APPS, SEARCH,
-            AGENT_ENTER, AGENT_ESCAPE, AGENT_STOP, AGENT_PREV, AGENT_NEXT, AGENT_STATUS, AGENT_INSTALL
+            AGENT_ENTER, AGENT_ESCAPE, AGENT_STOP, AGENT_PREV, AGENT_NEXT, AGENT_STATUS, AGENT_INSTALL,
+            BEST_SERVER
     };
 
     /** True when the action is one the Termux bridge understands (PadAgent.java). */
