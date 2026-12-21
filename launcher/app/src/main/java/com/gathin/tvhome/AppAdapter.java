@@ -34,6 +34,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -225,6 +226,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final List<Entry> items = new ArrayList<>();
     /** Named rows from config.json `rows`; EMPTY keeps the dock-and-grid home of 3.4-attune.3 (Rows.java). */
     private final Rows rows;
+    /**
+     * Banner/icon constant states from the last reload, keyed by {@link #artKey}. A return to Home reuses
+     * the decoded pictures instead of asking PackageManager to load and decode every app again; each tile
+     * still gets its own Drawable through newDrawable(), so the views cannot change each other's state.
+     */
+    private final Map<String, Drawable.ConstantState[]> artCache = new HashMap<>();
 
     AppAdapter(Context ctx, TileListener listener, int dockSize, Config cfg) {
         this.ctx = ctx;
@@ -256,6 +263,23 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         // Tiles keep their identity across reload(), so a focused tile stays on its app instead of
         // its view being rebound to whatever app now sits in that slot.
         setHasStableIds(true);
+    }
+
+    /** A changed component, label or APK must not pick up the previous app's picture. */
+    static String artKey(String component, String label, long sourceStamp) {
+        // Lengths keep a label containing a separator from forging another app's key.
+        return component.length() + ":" + component + "|" + label.length() + ":" + label + "|" + sourceStamp;
+    }
+
+    /** The APK's mtime: enough to detect an app update without reading the package into memory. */
+    private static long sourceStamp(ResolveInfo ri) {
+        String source = ri.activityInfo != null && ri.activityInfo.applicationInfo != null
+                ? ri.activityInfo.applicationInfo.sourceDir : null;
+        return source == null ? 0 : new File(source).lastModified();
+    }
+
+    private static Drawable.ConstantState state(Drawable drawable) {
+        return drawable == null ? null : drawable.getConstantState();
     }
 
     /**
@@ -301,15 +325,27 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             String label = card != null ? card.label : Cards.cleanLabel(
                     appLabels.containsKey(pkg) ? appLabels.get(pkg) : String.valueOf(ri.loadLabel(pm)), pkg);
             if (!seen.add(pkg + '\n' + label)) continue;
-            Drawable banner = null;
-            // uniform_tiles draws the icon, so an app's banner is never loaded. A module card keeps its banner.
-            if (!(uniformTiles && card == null)) {
-                banner = bundledBanner(appBanners.get(pkg));
-                if (banner == null) banner = iconTiles.contains(pkg) ? iconBanner(ri.loadIcon(pm)) : loadBanner(pm, ri);
+            Drawable banner = null, icon = null;
+            String artKey = artKey(component.flattenToString(), label, sourceStamp(ri));
+            Drawable.ConstantState[] cached = artCache.get(artKey);
+            if (cached != null) {
+                // Same app, same label, same APK: reuse the decoded pictures. A new Drawable per tile keeps
+                // bounds, tint and animation state from leaking between views.
+                if (cached[0] != null) banner = cached[0].newDrawable();
+                if (cached[1] != null) icon = cached[1].newDrawable();
+            } else {
+                // uniform_tiles draws the icon, so an app's banner is never loaded. A module card keeps its banner.
+                if (!(uniformTiles && card == null)) {
+                    banner = bundledBanner(appBanners.get(pkg));
+                    if (banner == null) {
+                        banner = iconTiles.contains(pkg) ? iconBanner(ri.loadIcon(pm)) : loadBanner(pm, ri);
+                    }
+                }
+                // The icon is only drawn (and sampled for the glow) when there is no banner, so a tile with a
+                // banner skips loading and decoding it.
+                icon = banner == null ? ri.loadIcon(pm) : null;
+                artCache.put(artKey, new Drawable.ConstantState[]{state(banner), state(icon)});
             }
-            // The icon is only drawn (and sampled for the glow) when there is no banner, so a tile with a
-            // banner skips loading and decoding it.
-            Drawable icon = banner == null ? ri.loadIcon(pm) : null;
             if (card != null) {
                 fresh.add(new Entry(Entry.CARD, label, component, banner, icon, card.caption, card.accent));
             } else {
