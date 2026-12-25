@@ -31,6 +31,7 @@ final class PadAgent {
     static final String EXTRA_BACKGROUND = "com.termux.RUN_COMMAND_BACKGROUND";
     static final String EXTRA_WORKDIR = "com.termux.RUN_COMMAND_WORKDIR";
     static final String SCRIPT = "/data/data/com.termux/files/home/.gcloud/pad.sh";
+    static final String INSTALL_SCRIPT = "/data/data/com.termux/files/home/.gcloud/install-apk.sh";
     static final String WORKDIR = "/data/data/com.termux/files/home";
 
     private static String lastError = "";
@@ -49,14 +50,30 @@ final class PadAgent {
      * prev, next, status) - an empty one is refused before anything is sent.
      */
     static boolean send(Context ctx, String argument) {
+        return sendScript(ctx, SCRIPT, argument, "Pad bridge: unknown action");
+    }
+
+    /**
+     * Starts ~/.gcloud/install-apk.sh with one explicit APK path under shared Download.
+     * With no argument the same script still installs the newest APK in Download (the G button).
+     */
+    static boolean sendInstall(Context ctx, String apkPath) {
+        if (!ApkInstall.isAllowedPath(apkPath)) {
+            lastError = "Install: path must be an APK in /sdcard/Download";
+            return false;
+        }
+        return sendScript(ctx, INSTALL_SCRIPT, apkPath, "Install: no APK chosen");
+    }
+
+    private static boolean sendScript(Context ctx, String script, String argument, String emptyReason) {
         lastError = "";
         if (argument == null || argument.isEmpty()) {
-            lastError = "Pad bridge: unknown action";
+            lastError = emptyReason;
             return false;
         }
         Intent intent = new Intent(ACTION_RUN_COMMAND);
         intent.setComponent(ComponentName.unflattenFromString(TERMUX_SERVICE));
-        intent.putExtra(EXTRA_PATH, SCRIPT);
+        intent.putExtra(EXTRA_PATH, script);
         intent.putExtra(EXTRA_ARGUMENTS, new String[]{argument});
         intent.putExtra(EXTRA_BACKGROUND, true);
         intent.putExtra(EXTRA_WORKDIR, WORKDIR);

@@ -28,6 +28,11 @@
          (~/.gcloud/pad.sh). Termux defines the permission as dangerous and it is granted by the
          installer, so the launcher never holds it without the owner's pm grant. -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <!-- Lists APKs in shared Download for the "Install APK" Home tile (ApkInstallActivity). Only on
+         Android <= 12 (this box is SDK 30): on 13+ the tile uses the system document picker instead.
+         Granted by pm grant / a runtime prompt; never used to read app-private data. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
 
     <!-- Android 11+ package visibility: lets the launcher list the TV apps it shows as tiles, and the
          apps that declare a module card (docs/specs/card.md). -->
@@ -150,6 +155,12 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
         <activity
             android:name=".ServerPickerActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.TvHome" />
+        <activity
+            android:name=".ApkInstallActivity"
             android:exported="false"
             android:taskAffinity=""
             android:excludeFromRecents="true"

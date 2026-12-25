@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#FF000000"
+    android:paddingStart="72dp"
+    android:paddingEnd="72dp"
+    android:paddingTop="40dp"
+    android:paddingBottom="40dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/apk_install_title"
+        android:textColor="#FFFFFFFF"
+        android:textSize="32sp"
+        android:fontFamily="@string/font_light"
+        android:paddingBottom="8dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/apk_install_subtitle"
+        android:textColor="#8CFFFFFF"
+        android:textSize="15sp"
+        android:fontFamily="@string/font_medium"
+        android:paddingBottom="16dp" />
+
+    <TextView
+        android:id="@+id/apkStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/apk_install_scanning"
+        android:textColor="#FFD54F"
+        android:textSize="16sp"
+        android:minHeight="48dp"
+        android:paddingBottom="10dp" />
+
+    <ListView
+        android:id="@+id/apkList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="#33FFFFFF"
+        android:dividerHeight="1dp"
+        android:listSelector="#33FFFFFF"
+        android:scrollbars="vertical" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingTop="16dp">
+
+        <Button
+            android:id="@+id/apkGo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="60dp"
+            android:text="@string/apk_install_go"
+            android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/apkPick"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="60dp"
+            android:layout_marginStart="24dp"
+            android:text="@string/apk_install_pick"
+            android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/apkRefresh"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="60dp"
+            android:layout_marginStart="24dp"
+            android:text="@string/apk_install_refresh"
+            android:textSize="18sp" />
+    </LinearLayout>
+</LinearLayout>

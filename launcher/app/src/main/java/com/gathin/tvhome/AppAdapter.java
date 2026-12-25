@@ -70,6 +70,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         static final int APP = 0, HOME_SETTINGS = 1, CARD = 2, EMPTY = 3, ROW = 4, ACTION = 5;
         /** A row entry that runs a launcher action instead of opening an app. */
         static final String BEST_SERVER = "@best_server";
+        static final String INSTALL_APK = "@install_apk";
+        /** Synthetic component name for the APK install tile (no @: ComponentName would keep it verbatim). */
+        static final String INSTALL_APK_COMPONENT = "install_apk";
 
         final int kind;
         final String label;
@@ -411,6 +414,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                             ctx.getDrawable(R.drawable.ic_swap_vert), null, 0));
                     continue;
                 }
+                if (Entry.INSTALL_APK.equals(pkg)) {
+                    tiles.add(new Entry(Entry.ACTION, ctx.getString(R.string.install_apk),
+                            new ComponentName(ctx, Entry.INSTALL_APK_COMPONENT), null,
+                            ctx.getDrawable(R.drawable.ic_install_apk), null, 0));
+                    continue;
+                }
                 Entry e = byPkg.remove(pkg);
                 if (e != null) tiles.add(e);
             }
@@ -635,7 +644,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     @SuppressWarnings("deprecation")
     private void launch(Entry e) {
         if (e.kind == Entry.ACTION) {
-            ctx.startActivity(new Intent(ctx, ServerPickerActivity.class)
+            Class<?> screen = Entry.INSTALL_APK_COMPONENT.equals(e.component.getClassName())
+                    ? ApkInstallActivity.class : ServerPickerActivity.class;
+            ctx.startActivity(new Intent(ctx, screen)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
