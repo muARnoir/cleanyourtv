@@ -4,6 +4,25 @@ Instructions for coding agents (Claude Code, Codex, Gemini CLI, Cursor, Copilot 
 this repository. People should start with [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md);
 this file repeats their rules in the form an agent needs, and links to them for the detail.
 
+## This checkout is the attune fork
+
+This local checkout is a fork of `Gathin23/cleanyourtv` with `3.5-attune.*` commits. Its
+`PROMPT.md`, `launcher/` and `tools/` intentionally differ from upstream:
+
+- `launcher/app/src/main/AndroidManifest.xml` requests `INTERNET`, `ACCESS_NETWORK_STATE`,
+  `ACCESS_WIFI_STATE`, `ACCESS_FINE_LOCATION` and `WRITE_SECURE_SETTINGS`; the launcher's
+  only network use is `WeatherClient.java` (MET Norway forecast, only while `weather_show`
+  is on), and there is a Termux `RUN_COMMAND` agent bridge.
+- The Home supports named rows from `config.json`, a theme picker and `@install_apk` /
+  other attune tiles. New behaviour is still opt-in, not a default for every TV.
+- The local CI APK size gate is 589,824 B (576 KB), matching `.github/workflows/ci.yml`.
+- Where this file and the local `PROMPT.md` disagree, the local `PROMPT.md`, `launcher/`
+  and `tools/` are authoritative for this checkout.
+
+The upstream-only hard rules below ("No network in the launcher", "Don't relax the
+launcher's permissions", "No extras added to the PROMPT flow", safety rules in
+`PROMPT.md`) govern PRs to upstream `Gathin23/cleanyourtv`, not changes inside this fork.
+
 ## First: which job are you doing?
 
 | You were asked to | Do this |
@@ -98,9 +117,9 @@ The core stays small on purpose. Pick the smallest home that fits (CONTRIBUTING,
 | A new look: colours, wallpaper, dock, columns, that existing config keys can carry | `themes/<name>/` |
 | A widget or tile that can be its own small app | `addons/<name>/`, as a module card that never touches `launcher/` |
 | A whole new launcher, a heavy restyle, a port to another platform, a lower `minSdk`, new permissions or network access, Fire TV Home takeover, a changed default for every TV | Your own repository, plus one row in `SHOWCASE.md` |
-| Safety rules in `PROMPT.md`, the Home-safety logic in the scripts, protected packages, CI and workflows, the APK size gate | Open an issue for the maintainer; do not change it in a PR |
+| Safety rules in upstream `PROMPT.md`, the Home-safety logic in the scripts, protected packages, upstream CI and workflows, the upstream APK size gate | Open an issue for the maintainer; do not change it in a PR |
 
-Every PR is reviewed by the maintainer and by a bot that apply `.github/maintainer/MAINTAINER.md`: read its
+Every PR is reviewed by the maintainer and by a bot that applies `.github/maintainer/MAINTAINER.md`: read its
 verdicts before a non-trivial PR. Changes to the Home or launch path (Home key, boot, return to Home, the
 install scripts) are usually held for a run on a real TV.
 
@@ -143,10 +162,10 @@ Never do these in a PR:
 - **No prebuilt APKs or binaries** in the repo, not even as CI artifacts. People build from source.
 - **No uninstalling.** No `pm uninstall` in a list or a script. `pm hide` or `pm block` only with the matching
   undo written in the list header.
-- **No network in the launcher:** no `INTERNET` permission, no network features, no analytics or telemetry, no
+- **No network in the launcher** *(upstream only; see "This checkout is the attune fork")*: no `INTERNET` permission, no network features, no analytics or telemetry, no
   background services or polling, no blur or video. It targets TVs with 1 GB of RAM.
 - **No new launcher dependencies** without discussing them in an issue first.
-- **No changes to the safety rules** in `PROMPT.md`, the Home guard and other safety checks in
+- **No changes to the safety rules** *(upstream only; local `PROMPT.md` is fork-specific)* in `PROMPT.md`, the Home guard and other safety checks in
   `tools/disable.sh`, `tools/check.py` and `launcher/build-and-install.sh`, or the list of packages the TV
   needs, without the maintainer.
 - **No changing a default for every TV.** New behaviour is off until a theme or `config.xml` turns it on.
@@ -159,8 +178,8 @@ Never do these in a PR:
 - **Don't edit `.github/workflows/`** or the APK size gate in a normal PR. A PR whose main content is a new CI
   workflow that builds or publishes releases is closed.
 - **No root, no getting around app-store protection, no private builds** others cannot reproduce from this repo.
-- **No extras added to the PROMPT flow** beyond debloating and the launcher.
-- **Don't relax `minSdk`** (26) or the launcher's permissions; those are forks for `SHOWCASE.md`.
+- **No extras added to the PROMPT flow** *(upstream only; attune extras live in this fork)* beyond debloating and the launcher.
+- **Don't relax `minSdk`** (26) or the launcher's permissions *(upstream only; this fork adds the permissions listed above)*; those are forks for `SHOWCASE.md`.
 - **Blur or crop** Wi-Fi names, people's names and cities (the top bar, a theme's `greeting_name`) before a
   screenshot goes anywhere public. No TV Settings screenshots that show accounts, emails or device names.
   From `tools/tv.py --probe`, `getprop` and backups, quote only the model, Android version and firmware build.
