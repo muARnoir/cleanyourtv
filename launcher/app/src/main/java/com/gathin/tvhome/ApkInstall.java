@@ -20,7 +20,10 @@ final class ApkInstall {
     /** True when the path is an APK in shared Download with no traversal or control characters. */
     static boolean isAllowedPath(String path) {
         if (path == null || !path.toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) return false;
-        if (!path.startsWith(DOWNLOAD) && !path.startsWith(LEGACY_DOWNLOAD)) return false;
+        String prefix = path.startsWith(DOWNLOAD) ? DOWNLOAD
+                : path.startsWith(LEGACY_DOWNLOAD) ? LEGACY_DOWNLOAD : null;
+        // Flat Download only: install-apk.sh's case whitelist does not accept subdirectories.
+        if (prefix == null || path.indexOf('/', prefix.length()) >= 0) return false;
         if (path.contains("..") || path.contains("/.")) return false;
         for (int i = 0; i < path.length(); i++) {
             char c = path.charAt(i);
@@ -49,6 +52,8 @@ final class ApkInstall {
         if (s.isEmpty()) s = "selected";
         if (!s.toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) s += ".apk";
         if (s.startsWith(".")) s = "selected" + s;
+        // isAllowedPath refuses "..", so collapse any run of dots to keep picked files installable.
+        while (s.contains("..")) s = s.replace("..", "_");
         return s;
     }
 

@@ -12,10 +12,10 @@ public class ApkInstallTest {
     @Test public void allowsApksInSharedDownload() {
         assertTrue(ApkInstall.isAllowedPath("/sdcard/Download/app-release.apk"));
         assertTrue(ApkInstall.isAllowedPath("/storage/emulated/0/Download/My App (1).APK"));
-        assertTrue(ApkInstall.isAllowedPath("/sdcard/Download/sub/new.apk"));
     }
 
     @Test public void refusesAnythingOutsideDownload() {
+        assertFalse(ApkInstall.isAllowedPath("/sdcard/Download/sub/new.apk"));
         assertFalse(ApkInstall.isAllowedPath("/sdcard/Documents/app.apk"));
         assertFalse(ApkInstall.isAllowedPath("/data/local/tmp/app.apk"));
         assertFalse(ApkInstall.isAllowedPath("/sdcard/Download/../app.apk"));
@@ -37,6 +37,9 @@ public class ApkInstallTest {
         assertEquals("My App (1).apk", ApkInstall.safeName("My App (1)"));
         assertEquals("selected.apk", ApkInstall.safeName("  "));
         assertEquals("selected.hidden.apk", ApkInstall.safeName(".hidden.apk"));
+        assertEquals("a_b.apk", ApkInstall.safeName("a..b.apk"));
+        assertEquals("a__b.apk", ApkInstall.safeName("a....b.apk"));
+        assertTrue(ApkInstall.isAllowedPath(ApkInstall.downloadPath("a..b.apk")));
         assertEquals("/sdcard/Download/app.apk", ApkInstall.downloadPath("app.apk"));
     }
 }

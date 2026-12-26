@@ -414,7 +414,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                             ctx.getDrawable(R.drawable.ic_swap_vert), null, 0));
                     continue;
                 }
-                if (Entry.INSTALL_APK.equals(pkg)) {
+                // APK installation and the Termux bridge belong to the G Cloud build only; Mi Box is a streaming box.
+                if ("com.gathin.tvhome.gcloud".equals(ctx.getPackageName())
+                        && Entry.INSTALL_APK.equals(pkg)) {
                     tiles.add(new Entry(Entry.ACTION, ctx.getString(R.string.install_apk),
                             new ComponentName(ctx, Entry.INSTALL_APK_COMPONENT), null,
                             ctx.getDrawable(R.drawable.ic_install_apk), null, 0));

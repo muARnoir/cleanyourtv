@@ -12,9 +12,10 @@ This local checkout is a fork of `Gathin23/cleanyourtv` with `3.5-attune.*` comm
 - `launcher/app/src/main/AndroidManifest.xml` requests `INTERNET`, `ACCESS_NETWORK_STATE`,
   `ACCESS_WIFI_STATE`, `ACCESS_FINE_LOCATION` and `WRITE_SECURE_SETTINGS`; the launcher's
   only network use is `WeatherClient.java` (MET Norway forecast, only while `weather_show`
-  is on), and there is a Termux `RUN_COMMAND` agent bridge.
-- The Home supports named rows from `config.json`, a theme picker and `@install_apk` /
-  other attune tiles. New behaviour is still opt-in, not a default for every TV.
+  is on), and there is a Termux `RUN_COMMAND` agent bridge. Termux and `@install_apk` belong
+  to the G Cloud build (`com.gathin.tvhome.gcloud`) only: Mi Box is a streaming box.
+- The Home supports named rows from `config.json`, a theme picker and other attune tiles.
+  New behaviour is still opt-in, not a default for every TV.
 - The local CI APK size gate is 589,824 B (576 KB), matching `.github/workflows/ci.yml`.
 - Where this file and the local `PROMPT.md` disagree, the local `PROMPT.md`, `launcher/`
   and `tools/` are authoritative for this checkout.
